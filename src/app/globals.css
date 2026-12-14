@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* hackBits tokens — ink indigo + signal cobalt, with a strict urgency scale. */
+:root {
+  --paper: #f5f6fa;
+  --surface: #ffffff;
+  --sunken: #eceef5;
+  --line: #e1e4ee;
+  --line-strong: #c9cddc;
+  --ink: #171a33;
+  --ink-2: #3a3f5c;
+  --muted: #6a6f8c;
+  --signal: #3550f0;
+  --signal-ink: #ffffff;
+  --signal-soft: #e7ebff;
+  --ok: #1f9d6b;
+  --ok-soft: #e2f5ec;
+  --warn: #b97f00;
+  --warn-soft: #fdf1d3;
+  --bad: #dc3b4a;
+  --bad-soft: #fde6e8;
+  --info-soft: #eef0f7;
+}
+
+.dark {
+  --paper: #0f1226;
+  --surface: #161a33;
+  --sunken: #1c2040;
+  --line: #262b4d;
+  --line-strong: #353b63;
+  --ink: #eceefa;
+  --ink-2: #c3c7e0;
+  --muted: #8d92b4;
+  --signal: #6d82ff;
+  --signal-ink: #0f1226;
+  --signal-soft: #232a5c;
+  --ok: #3cc48e;
+  --ok-soft: #173a33;
+  --warn: #f0b93a;
+  --warn-soft: #3a3020;
+  --bad: #ff6b78;
+  --bad-soft: #43202c;
+  --info-soft: #1f2445;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-signal-soft: var(--signal-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info-soft: var(--info-soft);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-body), ui-sans-serif, sans-serif;
+  --radius-panel: 12px;
+  --radius-control: 7px;
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Grid and flex children must be allowed to shrink below their content's
+   width, otherwise a wide table inside overflow-x-auto stretches the page. */
+@layer base {
+  .grid > *,
+  main {
+    min-width: 0;
+  }
+}
+
+/* Type scale (1.2 ratio, 15px base) */
+.t-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variation-settings: "wdth" 90;
+}
+.t-title {
+  font-family: var(--font-display);
+  font-weight: 650;
+  font-size: 1.2rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.t-section {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.98rem;
+  line-height: 1.3;
+}
+.t-count {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  font-variation-settings: "wdth" 80;
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* the one orchestrated moment: countdown strip reveal on dashboard load */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise > * {
+  animation: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.rise > *:nth-child(2) {
+  animation-delay: 70ms;
+}
+.rise > *:nth-child(3) {
+  animation-delay: 140ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise > * {
+    animation: none;
+  }
+}
+
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+}
+.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}

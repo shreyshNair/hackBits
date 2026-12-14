@@ -1,0 +1,18 @@
+# Alternative scheduler for hosts without built-in cron (Render, Railway, Fly, a VPS…).
+# Needs repository secrets APP_URL (e.g. https://hackbits.example.com) and CRON_SECRET.
+# Note: GitHub only runs workflows from the repository root's .github/workflows folder.
+name: reminders
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger reminder run
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.APP_URL }}/api/cron/reminders"

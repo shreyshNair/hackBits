@@ -1,0 +1,12 @@
+{
+  "_note": "Local test accounts created during manual testing (dev database in .data/pglite). Not seeded automatically; delete .data/ to reset.",
+  "password": "demo-pass-123",
+  "teams": {
+    "Null Pointers": ["asha@hackbits.test (owner)", "ben@hackbits.test", "chloe@hackbits.test"],
+    "Other Team": ["dev@hackbits.test (owner)"]
+  },
+  "productionSmokeTest": {
+    "database": "pglite://.data/pglite-prod",
+    "Prod Team": ["prod@hackbits.test (owner)", "prod+bounce@hackbits.test (console transport fails every email, for testing retries)"]
+  }
+}
