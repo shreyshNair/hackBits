@@ -185,7 +185,7 @@ export const hackathons = pgTable(
   },
   (t) => [
     index("hackathons_team_idx").on(t.teamId),
-    uniqueIndex("hackathons_team_url_uq").on(t.teamId, t.normalizedUrl),
+    index("hackathons_team_url_idx").on(t.teamId, t.normalizedUrl),
     index("hackathons_reg_deadline_idx").on(t.registrationDeadline),
     index("hackathons_sub_deadline_idx").on(t.submissionDeadline),
   ],

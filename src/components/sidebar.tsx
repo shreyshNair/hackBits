@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   Trophy,
@@ -52,6 +52,36 @@ export function Sidebar({
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [teamMenu, setTeamMenu] = useState(false);
+  const openBtnRef = useRef<HTMLButtonElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  // While the mobile drawer is open: close on Escape, lock page scroll, and
+  // move focus into the drawer. Cleanup restores scroll on close/unmount.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeBtnRef.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  // Return focus to the trigger once the drawer has closed.
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+    } else if (wasOpen.current) {
+      wasOpen.current = false;
+      openBtnRef.current?.focus();
+    }
+  }, [open]);
 
   const nav = (
     <nav className="flex flex-col gap-0.5" aria-label="Main">
@@ -87,7 +117,7 @@ export function Sidebar({
         <Link href="/dashboard" className="text-[19px] font-extrabold tracking-tight" style={{ fontFamily: "var(--font-display)" }}>
           hack<span className="text-signal">Bits</span>
         </Link>
-        <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
+        <button ref={closeBtnRef} className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
           <X className="size-5" />
         </button>
       </div>
@@ -146,19 +176,26 @@ export function Sidebar({
   return (
     <>
       <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur lg:hidden">
-        <button onClick={() => setOpen(true)} aria-label="Open menu">
+        <button ref={openBtnRef} onClick={() => setOpen(true)} aria-label="Open menu">
           <Menu className="size-5" />
         </button>
         <span className="text-[17px] font-extrabold" style={{ fontFamily: "var(--font-display)" }}>
           hack<span className="text-signal">Bits</span>
         </span>
-        <span className="ml-auto truncate text-[13px] text-muted">{team.name}</span>
+        <span className="ml-auto min-w-0 truncate text-[13px] text-muted">{team.name}</span>
       </header>
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[240px] border-r border-line bg-paper lg:block">{body}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[264px] border-r border-line bg-paper shadow-xl">{body}</aside>
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            className="absolute inset-y-0 left-0 w-[264px] overflow-y-auto border-r border-line bg-paper shadow-xl"
+          >
+            {body}
+          </aside>
         </div>
       )}
     </>

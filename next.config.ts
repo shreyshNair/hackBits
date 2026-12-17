@@ -29,6 +29,14 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           // Workspace content (invite codes, resources) must never be indexed.
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          // 'unsafe-inline' in script-src is required by Next's inline bootstrap
+          // scripts. A nonce-based policy (via proxy.ts) is the follow-up; do not
+          // use Report-Only here, or the policy is not enforced.
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+          },
         ],
       },
     ];

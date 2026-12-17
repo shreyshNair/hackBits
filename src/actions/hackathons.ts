@@ -49,16 +49,23 @@ async function findDuplicate(teamId: string, normalized: string | null, excludeI
 export async function createHackathon(_: ActionState, fd: FormData): Promise<ActionState> {
   const ctx = await requireActiveTeam();
   const parsed = hackathonSchema.safeParse(formObject(fd));
-  if (!parsed.success) return zodErrors(parsed.error);
+  // Echo the submitted values back on any failure: React resets an uncontrolled
+  // <form action> once the action resolves, so without this a typo wipes the form.
+  const submitted = { values: formObject(fd) };
+  if (!parsed.success) return { ...zodErrors(parsed.error), data: submitted };
   const row = toRow(parsed.data, ctx.user.timezone);
-  const dupe = await findDuplicate(ctx.team.id, row.normalizedUrl);
-  if (dupe) {
-    return {
-      ok: false,
-      error: `Your team already tracks this hackathon as “${dupe.name}”.`,
-      data: { duplicateId: dupe.id },
-      fieldErrors: { registrationUrl: "This link is already in your workspace." },
-    };
+  // App-level dedupe stays the default guard, but the user can deliberately add a
+  // second entry (e.g. another round of an annual event sharing a registration URL).
+  if (!parsed.data.allowDuplicate) {
+    const dupe = await findDuplicate(ctx.team.id, row.normalizedUrl);
+    if (dupe) {
+      return {
+        ok: false,
+        error: `Your team already tracks this hackathon as “${dupe.name}”.`,
+        data: { duplicateId: dupe.id, ...submitted },
+        fieldErrors: { registrationUrl: "This link is already in your workspace." },
+      };
+    }
   }
   const db = await getDb();
   const h = await db.transaction(async (tx) => {
@@ -109,10 +116,12 @@ export async function updateHackathon(_: ActionState, fd: FormData): Promise<Act
   const ctx = await requireHackathonAccess(id);
   if (!canEditHackathon(ctx, ctx.hackathon.createdBy)) return { ok: false, error: "Only the creator or a team admin can edit this hackathon." };
   const parsed = hackathonSchema.safeParse(formObject(fd));
-  if (!parsed.success) return zodErrors(parsed.error);
+  // Same echo as createHackathon — a failed save must not wipe the form.
+  const submitted = { values: formObject(fd) };
+  if (!parsed.success) return { ...zodErrors(parsed.error), data: submitted };
   const row = toRow(parsed.data, ctx.user.timezone);
   const dupe = await findDuplicate(ctx.team.id, row.normalizedUrl, id);
-  if (dupe) return { ok: false, error: `Another hackathon (“${dupe.name}”) already uses this link.`, fieldErrors: { registrationUrl: "Duplicate link" } };
+  if (dupe) return { ok: false, error: `Another hackathon (“${dupe.name}”) already uses this link.`, data: submitted, fieldErrors: { registrationUrl: "Duplicate link" } };
   const db = await getDb();
   await db.update(schema.hackathons).set({ ...row, updatedAt: new Date() }).where(eq(schema.hackathons.id, id));
   await audit({ teamId: ctx.team.id, userId: ctx.user.id, action: "hackathon.update", entityType: "hackathon", entityId: id });
@@ -234,7 +243,7 @@ export async function nudgeMember(_: ActionState, fd: FormData): Promise<ActionS
     title: `${ctx.user.name} is waiting on your registration for ${h.name}`,
     body: h.registrationDeadline ? `Registration closes in ${countdown(h.registrationDeadline)}.` : "Register and mark yourself as registered.",
     link: `/hackathons/${hackathonId}`,
-    emailAllowed: prefs.emailEnabled && prefs.teamReminders,
+    emailAllowed: prefs.emailEnabled && prefs.teamReminders && prefs.registrationReminders,
     dedupeKey: `nudge:${hackathonId}:${ctx.user.id}:${targetId}:${day}`,
     email: {
       subject: `${ctx.user.name} needs you to register for ${h.name}`,
@@ -299,12 +308,14 @@ export async function createEvent(_: ActionState, fd: FormData): Promise<ActionS
   if (!parsed.success) return zodErrors(parsed.error);
   const startsAt = parseLocal(parsed.data.startsAt, ctx.user.timezone);
   if (!startsAt) return { ok: false, fieldErrors: { startsAt: "Pick a valid date and time" } };
+  const endsAt = parseLocal(parsed.data.endsAt, ctx.user.timezone);
+  if (endsAt && endsAt <= startsAt) return { ok: false, fieldErrors: { endsAt: "End time must be after the start" } };
   const db = await getDb();
   if (parsed.data.hackathonId) {
     const [h] = await db.select({ teamId: schema.hackathons.teamId }).from(schema.hackathons).where(eq(schema.hackathons.id, parsed.data.hackathonId));
     if (!h || h.teamId !== ctx.team.id) return { ok: false, error: "Unknown hackathon." };
   }
-  await db.insert(schema.teamEvents).values({ ...parsed.data, startsAt, teamId: ctx.team.id, createdBy: ctx.user.id });
+  await db.insert(schema.teamEvents).values({ ...parsed.data, startsAt, endsAt, teamId: ctx.team.id, createdBy: ctx.user.id });
   revalidatePath("/calendar");
   return { ok: true, message: "Added to the team calendar." };
 }

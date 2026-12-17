@@ -146,7 +146,7 @@ export function TaskBoard({
               className={cn("flex min-h-[220px] flex-col rounded-[var(--radius-panel)] bg-sunken/60 p-2 transition-colors", dragOver === col && "bg-signal-soft ring-2 ring-signal/40")}
             >
               <header className="flex items-center justify-between px-1.5 pt-0.5 pb-2">
-                <h3 className="text-[13px] font-semibold">{TASK_STATUS[col]}</h3>
+                <h2 className="text-[13px] font-semibold">{TASK_STATUS[col]}</h2>
                 <span className="text-[12px] tabular-nums text-muted">{items.length}</span>
               </header>
               <div className="flex flex-col gap-2">

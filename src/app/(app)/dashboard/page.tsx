@@ -123,11 +123,13 @@ export default async function Dashboard() {
         {nextThree.map((e) => {
           const h = e.hackathonId ? byId.get(e.hackathonId) : undefined;
           const u = urgencyOf(e.at, tz, now);
+          const kindLabel = EVENT_KIND_LABEL[e.kind];
+          const showKind = !e.title.toLowerCase().startsWith(kindLabel.toLowerCase());
           return (
             <Link key={e.id} href={e.href} className="group block">
               <Panel className={cn("h-full p-4 transition-colors group-hover:border-line-strong", (u === "today" || u === "overdue") && "border-bad/50")}>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[13px] text-muted">{EVENT_KIND_LABEL[e.kind]} · {e.title}</p>
+                  <p className="truncate text-[13px] text-muted">{showKind ? `${kindLabel} · ` : ""}{e.title}</p>
                   <UrgencyChip u={u} />
                 </div>
                 <p className={cn("t-count mt-2 text-[44px] leading-none", u === "today" ? "text-bad" : u === "soon" ? "text-warn" : "text-ink")}>

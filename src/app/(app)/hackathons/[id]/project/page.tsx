@@ -74,7 +74,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         )}
         <DocsPanel
           hackathonId={id}
-          tz={ctx.user.timezone}
           docs={docs.map(({ doc, author }) => ({ id: doc.id, kind: doc.kind, title: doc.title, body: doc.body ?? "", url: doc.url ?? "", author: author ?? "Former member", updated: fmt(doc.updatedAt, ctx.user.timezone, "d MMM") }))}
         />
       </aside>

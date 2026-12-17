@@ -9,7 +9,7 @@ import { DOC_KIND } from "@/lib/domain";
 
 type Doc = { id: string; kind: keyof typeof DOC_KIND; title: string; body: string; url: string; author: string; updated: string };
 
-export function DocsPanel({ hackathonId, docs }: { hackathonId: string; docs: Doc[]; tz: string }) {
+export function DocsPanel({ hackathonId, docs }: { hackathonId: string; docs: Doc[] }) {
   const [editing, setEditing] = useState<Doc | "new" | null>(null);
   const [filter, setFilter] = useState<string>("");
   const [open, setOpen] = useState<string | null>(null);
@@ -48,9 +48,9 @@ export function DocsPanel({ hackathonId, docs }: { hackathonId: string; docs: Do
         </ActionForm>
       )}
       <div className="flex flex-wrap gap-1 border-b border-line px-4 py-2">
-        <button onClick={() => setFilter("")} className={`rounded-full px-2 py-0.5 text-[12px] ${!filter ? "bg-ink text-paper" : "text-muted hover:bg-sunken"}`}>All</button>
+        <button onClick={() => setFilter("")} aria-pressed={!filter} className={`rounded-full px-2 py-0.5 text-[12px] ${!filter ? "bg-ink text-paper" : "text-muted hover:bg-sunken"}`}>All</button>
         {Object.entries(DOC_KIND).map(([v, l]) => (
-          <button key={v} onClick={() => setFilter(v)} className={`rounded-full px-2 py-0.5 text-[12px] ${filter === v ? "bg-ink text-paper" : "text-muted hover:bg-sunken"}`}>{l}</button>
+          <button key={v} onClick={() => setFilter(v)} aria-pressed={filter === v} className={`rounded-full px-2 py-0.5 text-[12px] ${filter === v ? "bg-ink text-paper" : "text-muted hover:bg-sunken"}`}>{l}</button>
         ))}
       </div>
       <ul className="divide-y divide-line">

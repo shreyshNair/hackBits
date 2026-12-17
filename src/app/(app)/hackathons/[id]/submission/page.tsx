@@ -3,8 +3,8 @@ import { loadWorkspace } from "@/lib/queries";
 import { saveSubmission, addSubmissionItem, toggleSubmissionItem, deleteSubmissionItem, seedSubmissionItems } from "@/actions/project";
 import { fmt, urgencyOf, countdown, cn } from "@/lib/utils";
 import { SUB_STATUS } from "@/lib/domain";
-import { ActionForm, FieldError, SubmitButton } from "@/components/client";
-import { Panel, PanelHeader, Input, Select, Textarea, Chip, UrgencyChip, Progress, Avatar, Button, Empty } from "@/components/ui";
+import { ActionForm, ConfirmButton, FieldError, SubmitButton } from "@/components/client";
+import { Panel, PanelHeader, Input, Select, Textarea, Chip, UrgencyChip, Progress, Avatar, Empty } from "@/components/ui";
 
 export default async function SubmissionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -60,7 +60,15 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
                 <form action={deleteSubmissionItem}>
                   <input type="hidden" name="hackathonId" value={id} />
                   <input type="hidden" name="itemId" value={i.id} />
-                  <button className="text-[12px] text-muted hover:text-bad" aria-label={`Remove ${i.title}`}>Remove</button>
+                  <ConfirmButton
+                    message={`Remove “${i.title}” from the checklist? This can’t be undone.`}
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto px-1 text-[12px] text-muted hover:text-bad"
+                    aria-label={`Remove ${i.title}`}
+                  >
+                    Remove
+                  </ConfirmButton>
                 </form>
               </li>
             ))}
@@ -71,7 +79,7 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
               action={
                 <form action={seedSubmissionItems}>
                   <input type="hidden" name="hackathonId" value={id} />
-                  <Button variant="secondary" size="sm">Add the usual six (repo, demo, slides…)</Button>
+                  <SubmitButton variant="secondary" size="sm" pendingText="Adding…">Add the usual six (repo, demo, slides…)</SubmitButton>
                 </form>
               }
             >

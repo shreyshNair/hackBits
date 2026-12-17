@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, max } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { requireHackathonAccess, requireActiveTeam, isUuid, canManage } from "@/lib/team";
+import { requireHackathonAccess, requireActiveTeam, isUuid, canManage, canEditHackathon } from "@/lib/team";
 import { audit } from "@/lib/server-utils";
 import { notify } from "@/lib/notify";
 import { parseLocal } from "@/lib/domain";
@@ -199,10 +199,17 @@ export async function createDoc(_: ActionState, fd: FormData): Promise<ActionSta
 
 export async function deleteDoc(fd: FormData) {
   const hackathonId = String(fd.get("hackathonId"));
-  await requireHackathonAccess(hackathonId);
+  const ctx = await requireHackathonAccess(hackathonId);
+  const docId = String(fd.get("docId"));
+  if (!isUuid(docId)) return;
   const p = await projectFor(hackathonId);
   const db = await getDb();
-  await db.delete(schema.projectDocs).where(and(eq(schema.projectDocs.id, String(fd.get("docId"))), eq(schema.projectDocs.projectId, p.id)));
+  const [doc] = await db
+    .select()
+    .from(schema.projectDocs)
+    .where(and(eq(schema.projectDocs.id, docId), eq(schema.projectDocs.projectId, p.id)));
+  if (!doc || (doc.createdBy !== ctx.user.id && !canManage(ctx.role))) return;
+  await db.delete(schema.projectDocs).where(eq(schema.projectDocs.id, doc.id));
   revalidatePath(`/hackathons/${hackathonId}`, "layout");
 }
 
@@ -273,11 +280,14 @@ export async function toggleSubmissionItem(fd: FormData) {
 
 export async function deleteSubmissionItem(fd: FormData) {
   const hackathonId = String(fd.get("hackathonId"));
-  await requireHackathonAccess(hackathonId);
+  const ctx = await requireHackathonAccess(hackathonId);
+  if (!canEditHackathon(ctx, ctx.hackathon.createdBy)) return;
+  const itemId = String(fd.get("itemId"));
+  if (!isUuid(itemId)) return;
   const db = await getDb();
   await db
     .delete(schema.submissionItems)
-    .where(and(eq(schema.submissionItems.id, String(fd.get("itemId"))), eq(schema.submissionItems.hackathonId, hackathonId)));
+    .where(and(eq(schema.submissionItems.id, itemId), eq(schema.submissionItems.hackathonId, hackathonId)));
   revalidatePath(`/hackathons/${hackathonId}`, "layout");
 }
 

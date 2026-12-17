@@ -5,7 +5,7 @@ A shared workspace for hackathon teams. It tracks which hackathons you're enteri
 ## Features
 
 - **Teams**: create a team, invite people by link or code, and manage roles (owner, admin, member). Each team's data is isolated from every other team's.
-- **Hackathons**: track every hackathon field (dates, mode, team size, prize, eligibility, team codes). Search, filter and sort them. The same registration link can't be added twice; links are normalized, so `www.` and trailing slashes don't matter.
+- **Hackathons**: track every hackathon field (dates, mode, team size, prize, eligibility, team codes). Search, filter and sort them. The same registration link can't be added twice; links are normalized, so `www.` and trailing slashes don't matter. When you really do want two entries sharing a link — two rounds of an annual event — the duplicate warning offers "Add it anyway".
 - **Per-member registration**: everyone confirms their own registration, with an optional ID and a proof file. A team counts as *fully registered* only when every participating member has confirmed. Teammates who haven't can be nudged.
 - **Reminder engine**: a cron-driven endpoint, independent of any browser session.
   - **Reminder types:**
@@ -40,7 +40,9 @@ A shared workspace for hackathon teams. It tracks which hackathons you're enteri
   - Audit log.
   - Magic-byte checks on uploads.
   - Deny-all row-level security (RLS) on every table.
-  - `noindex` and `X-Frame-Options: DENY` headers.
+  - Content-Security-Policy, `noindex` and `X-Frame-Options: DENY` headers.
+  - Client IPs for rate limiting are only read from `X-Forwarded-For` behind a trusted proxy (see `TRUST_PROXY`).
+- **Recovery**: a workspace 404 that explains what happened and offers a way back, a recoverable error screen, and loading skeletons — instead of a blank page.
 - **Dark, light and system themes.**
 
 ## Stack
@@ -78,6 +80,7 @@ Copy `.env.example` to `.env.local` to configure anything else.
 | `EMAIL_PROVIDER` | No | Force `resend`, `brevo` or `console`. |
 | `EMAIL_FROM` | For real email | e.g. `hackBits <reminders@your-domain.com>`, from a domain verified with your provider. |
 | `CRON_SECRET` | Production | Random string (≥16 chars). The reminder endpoint requires `Authorization: Bearer $CRON_SECRET`. |
+| `TRUST_PROXY` | No | Set to `1` when a reverse proxy you control sets `X-Forwarded-For`. Off by default (and automatic on Vercel), because an untrusted header would let a client reset every IP-based rate limit. |
 
 ## Database
 
@@ -137,7 +140,8 @@ Without `CRON_SECRET`, the endpoint is open in development and returns 401 in pr
 
 Notes:
 
-- PGlite is for local development and single-process demos only. Serverless and multi-instance deployments need a real `DATABASE_URL`.
+- `.github/workflows/ci.yml` runs typecheck, lint, build and both harnesses on every push and pull request.
+- PGlite is for local development and single-process demos only. Serverless and multi-instance deployments need a real `DATABASE_URL`. Never point two processes at the same PGlite directory; it corrupts.
 - Uploads are capped at 5 MB, and Server Actions accept bodies up to 6 MB. On Vercel the platform limit is 4.5 MB per request, so effectively about 4 MB per file there.
 
 ## Scripts
@@ -151,6 +155,15 @@ Notes:
 | `npm run reminders` | Trigger one reminder run against `APP_URL` |
 | `npm run test:e2e` | Smoke test against a running server (`APP_URL`, optional `CRON_SECRET`) |
 
+Two further harnesses run without a server and are what CI gates on:
+
+```powershell
+$env:DATABASE_URL="pglite://.ci/pglite-logic";     npx tsx --conditions=react-server scripts/audit-logic.ts
+$env:DATABASE_URL="pglite://.ci/pglite-reminders"; npx tsx --conditions=react-server scripts/audit-reminders.ts
+```
+
+`audit-logic` covers Quick Add parsing, URL normalization, timezone conversion, registration math and the team-role invariant. `audit-reminders` covers the reminder tiers, idempotency, retry backoff, and the fully-registered/submitted short-circuits. Use a separate PGlite directory per run — PGlite is single-process.
+
 ## Project layout
 
 ```
@@ -162,7 +175,7 @@ src/
   lib/            auth, data access layer (team.ts), reminders, email, smart parsing, queries
   proxy.ts        redirects signed-out visitors to /login
 drizzle/          SQL migrations
-scripts/          migrate, run reminders, smoke test
+scripts/          migrate, run reminders, smoke test, audit harnesses (logic + reminders)
 ```
 
 Every server action and page re-checks authorization through `src/lib/team.ts`: `requireTeamMember` and `requireHackathonAccess`. Requests for another team's records return 404.

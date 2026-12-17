@@ -63,7 +63,7 @@ export default async function SettingsPage() {
           </ActionForm>
         </Panel>
 
-        <Panel id="notifications">
+        <Panel id="notifications" className="scroll-mt-12">
           <PanelHeader title="Reminders" sub="Reminders go only to people who still need to act, and stop once they do." />
           <ActionForm action={savePrefs} className="flex flex-col gap-1 p-4">
             <Check name="emailEnabled" label="Send reminders by email" hint={`To ${u.email}. In-app notifications are always on.`} defaultChecked={prefs.emailEnabled} />

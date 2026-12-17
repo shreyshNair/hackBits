@@ -172,6 +172,8 @@ export function Avatar({ id, name, size = 26, className }: { id: string; name: s
   const h = personHue(id);
   return (
     <span
+      role="img"
+      aria-label={name}
       title={name}
       className={cn("inline-grid shrink-0 place-items-center rounded-full font-semibold select-none", className)}
       style={{
@@ -182,7 +184,7 @@ export function Avatar({ id, name, size = 26, className }: { id: string; name: s
         color: `oklch(0.35 0.12 ${h})`,
       }}
     >
-      {initials(name)}
+      <span aria-hidden="true">{initials(name)}</span>
     </span>
   );
 }
@@ -221,9 +223,26 @@ export function RosterBar({
   );
 }
 
-export function Progress({ value, className, toneClass = "bg-signal" }: { value: number; className?: string; toneClass?: string }) {
+export function Progress({
+  value,
+  className,
+  toneClass = "bg-signal",
+  label,
+}: {
+  value: number;
+  className?: string;
+  toneClass?: string;
+  label?: string;
+}) {
   return (
-    <div className={cn("h-1.5 overflow-hidden rounded-full bg-sunken", className)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div
+      className={cn("h-1.5 overflow-hidden rounded-full bg-sunken", className)}
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
       <div className={cn("h-full rounded-full transition-[width]", toneClass)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );

@@ -7,7 +7,7 @@ import { loadWorkspace } from "@/lib/queries";
 import { fmt, urgencyOf, cn } from "@/lib/utils";
 import { EVENT_KIND_LABEL, type CalEvent, type EventKind } from "@/lib/domain";
 import { Panel, PanelHeader, PageHeader, UrgencyChip, Select, Button, Empty } from "@/components/ui";
-import { EventForm, EventDelete } from "@/components/events";
+import { EventForm, EventDelete, ScrollIntoViewOnChange } from "@/components/events";
 
 export const metadata = { title: "Calendar" };
 
@@ -97,7 +97,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-[var(--radius-control)] border border-line bg-sunken p-0.5 text-sm">
           {(["month", "week", "agenda"] as const).map((v) => (
-            <Link key={v} href={q({ view: v, day: undefined })} className={cn("rounded-[5px] px-3 py-1 capitalize text-muted", view === v && "bg-surface font-semibold text-ink shadow-sm")}>
+            <Link
+              key={v}
+              href={q({ view: v, day: undefined })}
+              aria-current={view === v ? "page" : undefined}
+              className={cn("rounded-[5px] px-3 py-1 capitalize text-muted", view === v && "bg-surface font-semibold text-ink shadow-sm")}
+            >
               {v}
             </Link>
           ))}
@@ -119,6 +124,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <form className="ml-auto flex flex-wrap gap-2">
           <input type="hidden" name="view" value={view} />
           {sp.date && <input type="hidden" name="date" value={sp.date} />}
+          {sp.day && <input type="hidden" name="day" value={sp.day} />}
           <Select name="h" defaultValue={sp.h ?? ""} aria-label="Filter by hackathon" className="w-auto max-w-[200px]">
             <option value="">All hackathons</option>
             {hackathons.map((h) => (
@@ -183,6 +189,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                   const k = format(d, "yyyy-MM-dd");
                   const evs = byDay.get(k) ?? [];
                   const out = view === "month" && !isSameMonth(d, anchor);
+                  const maxVisible = view === "month" ? 3 : 12;
                   return (
                     <div key={k} className={cn("flex flex-col gap-1 bg-surface p-1.5", view === "month" ? "min-h-[92px] sm:min-h-[112px]" : "min-h-[320px]", out && "bg-paper", selected === k && "ring-2 ring-signal ring-inset")}>
                       <Link
@@ -198,17 +205,22 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                         {format(d, "d")}
                       </Link>
                       <div className="hidden flex-col gap-0.5 sm:flex">
-                        {evs.slice(0, view === "month" ? 3 : 12).map((e) => (
+                        {evs.slice(0, maxVisible).map((e) => (
                           <Ev key={e.id} e={e} compact />
                         ))}
-                        {evs.length > (view === "month" ? 3 : 12) && (
+                        {evs.length > maxVisible && (
                           <Link href={q({ day: k })} scroll={false} className="px-1 text-[11px] text-muted hover:text-ink">
-                            +{evs.length - 3} more
+                            +{evs.length - maxVisible} more
                           </Link>
                         )}
                       </div>
                       {evs.length > 0 && (
-                        <div className="flex flex-wrap gap-0.5 sm:hidden">
+                        <div
+                          role="img"
+                          aria-label={`${evs.length} event${evs.length === 1 ? "" : "s"}: ${evs.slice(0, 5).map((e) => e.title).join(", ")}${evs.length > 5 ? ` and ${evs.length - 5} more` : ""}`}
+                          className="flex flex-wrap items-center gap-1 sm:hidden"
+                        >
+                          <span className="text-[10px] font-semibold tabular-nums text-muted">{evs.length}</span>
                           {evs.slice(0, 4).map((e) => (
                             <span key={e.id} className="size-1.5 rounded-full" style={{ background: KIND_COLOR[e.kind] }} />
                           ))}
@@ -224,17 +236,19 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
         <aside className="flex flex-col gap-6">
           {selected && (
-            <Panel>
-              <PanelHeader title={fmt(new TZDate(selected + "T12:00:00", tz), tz, "EEEE d MMMM")} action={<Link href={q({ day: undefined })} scroll={false} className="text-[13px] text-muted hover:text-ink">Close</Link>} />
-              <ul className="flex flex-col gap-1.5 p-3">
-                {(byDay.get(selected) ?? []).map((e) => (
-                  <li key={e.id} className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1"><Ev e={e} /></div>
-                    {e.isDeadline && <UrgencyChip u={urgencyOf(e.at, tz, now, e.completed)} />}
-                  </li>
-                ))}
-              </ul>
-            </Panel>
+            <ScrollIntoViewOnChange watch={selected}>
+              <Panel>
+                <PanelHeader title={fmt(new TZDate(selected + "T12:00:00", tz), tz, "EEEE d MMMM")} action={<Link href={q({ day: undefined })} scroll={false} className="text-[13px] text-muted hover:text-ink">Close</Link>} />
+                <ul className="flex flex-col gap-1.5 p-3">
+                  {(byDay.get(selected) ?? []).map((e) => (
+                    <li key={e.id} className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1"><Ev e={e} /></div>
+                      {e.isDeadline && <UrgencyChip u={urgencyOf(e.at, tz, now, e.completed)} />}
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            </ScrollIntoViewOnChange>
           )}
           <Panel>
             <PanelHeader title="Coming up" sub="Next open deadlines" />
@@ -269,9 +283,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                     <li key={e.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{e.title}</span>
-                        <span className="block text-[12.5px] text-muted">{fmt(e.startsAt, tz)}</span>
+                        <span className="block text-[12.5px] text-muted">
+                          {fmt(e.startsAt, tz)}{e.endsAt ? ` – ${fmt(e.endsAt, tz)}` : ""}
+                        </span>
                       </span>
-                      <EventDelete id={e.id} />
+                      <EventDelete id={e.id} title={e.title} type={e.type} />
                     </li>
                   ))}
               </ul>

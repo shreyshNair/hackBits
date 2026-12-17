@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useRef, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { createEvent, deleteEvent } from "@/actions/hackathons";
-import { ActionForm, FieldError, SubmitButton } from "./client";
+import { ActionForm, ConfirmButton, FieldError, SubmitButton } from "./client";
 import { Input, Select } from "./ui";
 
 export function EventForm({ hackathons }: { hackathons: { id: string; name: string }[] }) {
@@ -21,6 +22,7 @@ export function EventForm({ hackathons }: { hackathons: { id: string; name: stri
             <option value="milestone">Milestone</option>
             <option value="custom">Other</option>
           </Select>
+          <p className="text-[11.5px] text-muted">“Other” is shown as a milestone on the calendar.</p>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="ev-h" className="text-[13px] font-medium text-ink-2">Hackathon</label>
@@ -37,18 +39,43 @@ export function EventForm({ hackathons }: { hackathons: { id: string; name: stri
         <Input id="ev-at" name="startsAt" type="datetime-local" required />
         <FieldError name="startsAt" />
       </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="ev-ends" className="text-[13px] font-medium text-ink-2">Ends (optional)</label>
+        <Input id="ev-ends" name="endsAt" type="datetime-local" />
+        <FieldError name="endsAt" />
+      </div>
       <SubmitButton variant="secondary" pendingText="Adding…">Add to calendar</SubmitButton>
     </ActionForm>
   );
 }
 
-export function EventDelete({ id }: { id: string }) {
+const DELETE_LABEL = { meeting: "meeting", milestone: "milestone", custom: "event" } as const;
+
+export function EventDelete({ id, title, type }: { id: string; title: string; type: keyof typeof DELETE_LABEL }) {
   return (
     <form action={deleteEvent}>
       <input type="hidden" name="id" value={id} />
-      <button className="grid size-7 place-items-center rounded-md text-muted hover:bg-bad-soft hover:text-bad" aria-label="Remove meeting">
+      <ConfirmButton
+        message={`Remove “${title}”? This can’t be undone.`}
+        variant="ghost"
+        size="sm"
+        className="size-7 px-0 text-muted hover:bg-bad-soft hover:text-bad"
+        aria-label={`Remove ${DELETE_LABEL[type]} “${title}”`}
+      >
         <Trash2 className="size-3.5" />
-      </button>
+      </ConfirmButton>
     </form>
   );
+}
+
+/** Scrolls its content into view whenever `watch` changes — used to reveal the selected-day panel. */
+export function ScrollIntoViewOnChange({ watch, children }: { watch: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+  }, [watch]);
+  return <div ref={ref} className="scroll-mt-24">{children}</div>;
 }

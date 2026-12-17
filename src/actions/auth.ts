@@ -43,6 +43,9 @@ export async function login(_: ActionState, fd: FormData): Promise<ActionState> 
   const parsed = loginSchema.safeParse(formObject(fd));
   if (!parsed.success) return zodErrors(parsed.error);
   const { email, password } = parsed.data;
+  // Per-IP ceiling first, so rotating the email address can't bypass the limit.
+  const ipRl = rateLimit(`login-ip:${ip}`, 30, 15 * 60_000);
+  if (!ipRl.ok) return { ok: false, error: `Too many attempts. Try again in ${Math.ceil(ipRl.retryInSec / 60)} min.` };
   const rl = rateLimit(`login:${ip}:${email}`, 8, 15 * 60_000);
   if (!rl.ok) return { ok: false, error: `Too many attempts. Try again in ${Math.ceil(rl.retryInSec / 60)} min.` };
   const db = await getDb();

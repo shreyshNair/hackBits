@@ -8,6 +8,7 @@ import { and, count, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser, clientIp } from "@/lib/auth";
 import { ACTIVE_TEAM_COOKIE, requireTeamMember, AuthzError } from "@/lib/team";
+import { changeMemberRole, type ChangeableRole } from "@/lib/roles";
 import { rateLimit, audit } from "@/lib/server-utils";
 import { backfillRegistrationsForMember } from "@/lib/registrations";
 import { joinSchema, teamSchema, formObject, zodErrors, type ActionState } from "@/lib/validation";
@@ -115,17 +116,12 @@ export async function updateTeamSettings(_: ActionState, fd: FormData): Promise<
 export async function changeRole(fd: FormData) {
   const teamId = String(fd.get("teamId"));
   const userId = String(fd.get("userId"));
-  const role = String(fd.get("role")) as "admin" | "member" | "owner";
+  const role = String(fd.get("role")) as ChangeableRole;
   const ctx = await requireTeamMember(teamId, ["owner"]);
   if (!["admin", "member", "owner"].includes(role) || userId === ctx.user.id) return;
   const db = await getDb();
-  await db.transaction(async (tx) => {
-    if (role === "owner") {
-      // ownership transfer: current owner becomes admin
-      await tx.update(schema.teamMembers).set({ role: "admin" }).where(and(eq(schema.teamMembers.teamId, teamId), eq(schema.teamMembers.userId, ctx.user.id)));
-    }
-    await tx.update(schema.teamMembers).set({ role }).where(and(eq(schema.teamMembers.teamId, teamId), eq(schema.teamMembers.userId, userId)));
-  });
+  const result = await db.transaction((tx) => changeMemberRole(tx, { teamId, actorId: ctx.user.id, targetId: userId, role }));
+  if (!result.ok) return;
   await audit({ teamId, userId: ctx.user.id, action: "team.member.role", entityType: "user", entityId: userId, meta: { role } });
   revalidatePath("/team");
 }

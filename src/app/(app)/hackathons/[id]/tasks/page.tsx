@@ -23,6 +23,7 @@ export default async function HackathonTasks({ params, searchParams }: { params:
   );
   const board = await toBoardTasks(filtered.map((t) => ({ ...t, hackathonId: h.id, hackathonName: h.name })));
   const drawer = await taskDrawer(sp.task, h.tasks, ctx.user.timezone);
+  const defaultAssignee = sp.assignee && members.some((m) => m.id === sp.assignee) ? sp.assignee : undefined;
   const pct = h.tasks.length ? Math.round((h.taskDone / h.tasks.length) * 100) : 0;
   const overdue = h.tasks.filter((t) => t.dueAt && t.dueAt < now && t.status !== "done").length;
   const base = `/hackathons/${id}/tasks`;
@@ -39,7 +40,7 @@ export default async function HackathonTasks({ params, searchParams }: { params:
         </div>
         <div className="inline-flex rounded-[var(--radius-control)] border border-line bg-sunken p-0.5 text-sm">
           {(["board", "list"] as const).map((v) => (
-            <Link key={v} href={`${base}?${new URLSearchParams({ ...(sp.assignee ? { assignee: sp.assignee } : {}), ...(sp.priority ? { priority: sp.priority } : {}), view: v })}`} className={cn("rounded-[5px] px-3 py-1 capitalize text-muted", view === v && "bg-surface font-semibold text-ink shadow-sm")}>
+            <Link key={v} href={`${base}?${new URLSearchParams({ ...(sp.assignee ? { assignee: sp.assignee } : {}), ...(sp.priority ? { priority: sp.priority } : {}), view: v })}`} aria-current={view === v ? "page" : undefined} className={cn("rounded-[5px] px-3 py-1 capitalize text-muted", view === v && "bg-surface font-semibold text-ink shadow-sm")}>
               {v === "board" ? "Kanban" : "List"}
             </Link>
           ))}
@@ -62,11 +63,12 @@ export default async function HackathonTasks({ params, searchParams }: { params:
           </Select>
           <Button variant="secondary">Filter</Button>
         </form>
-        <NewTaskForm hackathonId={id} members={members} />
+        <NewTaskForm hackathonId={id} members={members} defaultAssignee={defaultAssignee} />
       </div>
       <TaskBoard tasks={board} members={members} tz={ctx.user.timezone} view={view} />
       {drawer && (
         <TaskDetail
+          key={drawer.task.id}
           task={drawer.task}
           comments={drawer.comments}
           members={members}

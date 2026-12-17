@@ -34,7 +34,35 @@ export function ActionForm({
 } & Omit<React.FormHTMLAttributes<HTMLFormElement>, "action">) {
   const [state, formAction] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
+  const bannerRef = useRef<HTMLParagraphElement>(null);
+  const submittedRef = useRef<FormData | null>(null);
   const onSuccessRef = useRef(onSuccess);
+  const hasFieldErrors = !!state?.fieldErrors && Object.keys(state.fieldErrors).length > 0;
+
+  /** Re-apply what the user typed after React's automatic post-action reset. */
+  const restoreSubmitted = () => {
+    const form = ref.current;
+    const sent = submittedRef.current;
+    if (!form || !sent) return;
+    for (const [key, value] of sent.entries()) {
+      if (typeof value !== "string") continue;
+      const el = form.elements.namedItem(key);
+      // Named groups resolve to a RadioNodeList, which has no tagName. Duck-type
+      // rather than referencing the global (it is absent in some engines).
+      if (!el || !("tagName" in el)) continue;
+      const tag = el.tagName;
+      if (tag === "SELECT") {
+        (el as HTMLSelectElement).value = value;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      } else if (tag === "TEXTAREA" || tag === "INPUT") {
+        const input = el as HTMLInputElement;
+        if (["hidden", "checkbox", "radio", "file", "submit", "button"].includes(input.type)) continue;
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+  };
+
   useEffect(() => {
     onSuccessRef.current = onSuccess;
   });
@@ -44,16 +72,38 @@ export function ActionForm({
       if (state.message) toast.success(state.message);
       if (resetOnSuccess) ref.current?.reset();
       onSuccessRef.current?.(state);
-    } else if (state.error && !state.fieldErrors) {
-      toast.error(state.error);
+    } else {
+      if (state.error && !state.fieldErrors) toast.error(state.error);
+      // React resets an uncontrolled <form action> once the action resolves, so a
+      // rejected submit would blank the form. Write the submitted values back first.
+      restoreSubmitted();
+      // Failed submit: pull the alert into view on long forms, and focus it so
+      // screen readers announce it (the banner has role="alert").
+      bannerRef.current?.focus();
+      bannerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }, [state, resetOnSuccess]);
+
   return (
     <FormStateCtx.Provider value={state}>
-      <form ref={ref} action={formAction} className={className} {...rest}>
-        {state?.error && state.fieldErrors && (
-          <p role="alert" className="mb-3 rounded-[var(--radius-control)] bg-bad-soft px-3 py-2 text-sm text-bad">
-            {state.error}
+      <form
+        ref={ref}
+        action={formAction}
+        className={className}
+        // Snapshot synchronously: React reads the FormData itself immediately after.
+        onSubmitCapture={() => {
+          if (ref.current) submittedRef.current = new FormData(ref.current);
+        }}
+        {...rest}
+      >
+        {hasFieldErrors && (
+          <p
+            ref={bannerRef}
+            role="alert"
+            tabIndex={-1}
+            className="mb-3 rounded-[var(--radius-control)] bg-bad-soft px-3 py-2 text-sm text-bad outline-none"
+          >
+            {state?.error ?? "Check the highlighted fields."}
           </p>
         )}
         {children}
@@ -97,6 +147,7 @@ export function ConfirmButton({ message, children, ...props }: React.ComponentPr
 
 export function CopyButton({ value, label = "Copy", className }: { value: string; label?: string; className?: string }) {
   const [done, setDone] = useState(false);
+  const fallbackRef = useRef<HTMLTextAreaElement>(null);
   return (
     <button
       type="button"
@@ -106,7 +157,26 @@ export function CopyButton({ value, label = "Copy", className }: { value: string
         className,
       )}
       onClick={async () => {
-        await navigator.clipboard.writeText(value);
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+          await navigator.clipboard.writeText(value);
+        } catch {
+          // navigator.clipboard is missing on non-secure origins (plain HTTP).
+          // Select the value instead so the user can copy it manually.
+          fallbackRef.current?.remove();
+          const ta = document.createElement("textarea");
+          ta.value = value;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          ta.style.pointerEvents = "none";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          fallbackRef.current = ta;
+          toast.error("Couldn't copy automatically — the value is selected. Press Ctrl/Cmd+C to copy.");
+          return;
+        }
         setDone(true);
         toast.success("Copied to clipboard");
         setTimeout(() => setDone(false), 1400);

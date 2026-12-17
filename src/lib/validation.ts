@@ -138,6 +138,7 @@ export const eventSchema = z.object({
   title: z.string().trim().min(1, "Add a title").max(160),
   type: z.enum(["meeting", "milestone", "custom"]).default("meeting"),
   startsAt: z.string().min(1, "Pick a date and time"),
+  endsAt: opt(20),
   hackathonId: z.string().uuid().optional().or(z.literal("")).transform((v) => v || null),
   description: opt(2000),
 });

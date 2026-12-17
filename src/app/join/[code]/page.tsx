@@ -3,7 +3,7 @@ import { eq, count } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { joinTeam } from "@/actions/team";
-import { ActionForm, SubmitButton } from "@/components/client";
+import { ActionForm, FieldError, SubmitButton } from "@/components/client";
 import { ButtonLink, Panel } from "@/components/ui";
 
 export const metadata = { title: "Join team" };
@@ -31,6 +31,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
               <SubmitButton size="lg" className="w-full" pendingText="Joining…">
                 Join {team.name}
               </SubmitButton>
+              <FieldError name="code" />
             </ActionForm>
           </>
         ) : (

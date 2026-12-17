@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useCallback, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { updateTask, deleteTask, addComment } from "@/actions/project";
 import { ActionForm, FieldError, SubmitButton, ConfirmButton } from "./client";
@@ -20,15 +21,69 @@ export function TaskDetail({
   closeHref: string;
   canDelete: boolean;
 }) {
+  const router = useRouter();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  const close = useCallback(() => {
+    router.push(closeHref, { scroll: false });
+  }, [router, closeHref]);
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      const inside = panel.contains(active);
+      if (event.shiftKey) {
+        if (!inside || active === first) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (previous && previous !== document.body && document.contains(previous)) previous.focus();
+    };
+  }, [close]);
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={task.title}>
-      <Link href={closeHref} scroll={false} className="absolute inset-0 bg-ink/25" aria-label="Close task" />
-      <div className="relative flex h-full w-full max-w-[520px] flex-col overflow-y-auto border-l border-line bg-surface shadow-2xl">
+      {/* Decorative, non-focusable click target; Escape and the close button provide the keyboard path. */}
+      <div aria-hidden="true" tabIndex={-1} onClick={close} className="absolute inset-0 bg-ink/25" />
+      <div ref={panelRef} tabIndex={-1} className="relative flex h-full w-full max-w-[520px] flex-col overflow-y-auto border-l border-line bg-surface shadow-2xl focus:outline-none">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-5 py-3">
           <p className="text-[13px] text-muted">Task · created {task.createdAt}</p>
-          <Link href={closeHref} scroll={false} className="grid size-8 place-items-center rounded-md hover:bg-sunken" aria-label="Close">
+          <button ref={closeRef} type="button" onClick={close} className="grid size-8 place-items-center rounded-md hover:bg-sunken" aria-label="Close">
             <X className="size-4" />
-          </Link>
+          </button>
         </div>
         <div className="p-5">
           <ActionForm action={updateTask} className="flex flex-col gap-3">
@@ -74,7 +129,7 @@ export function TaskDetail({
             <SubmitButton pendingText="Saving…" className="self-start">Save task</SubmitButton>
           </ActionForm>
 
-          <h3 className="t-section mt-8 mb-3">Comments</h3>
+          <h2 className="t-section mt-8 mb-3">Comments</h2>
           <ul className="flex flex-col gap-3">
             {comments.map((c) => (
               <li key={c.id} className="flex gap-2.5">

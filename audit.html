@@ -1,0 +1,476 @@
+<title>hackBits audit</title>
+<meta name="claude:search" content="A full technical audit of the hackBits hackathon team workspace: what was tested and passed, the three bugs to fix before users arrive, a security and system-design review, accessibility and UX findings, and a product roadmap for making hackathon management easier for students — including which platform connectors are actually buildable.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+  /* ── design plan ─────────────────────────────────────────────
+     Palette: hackBits' own ink/signal palette, so the audit reads as
+     part of the product. Neutrals carry a faint blue bias.
+     Type: Bricolage Grotesque (display) + Figtree (body) — the app's own
+     pairing — and JetBrains Mono for paths and data.
+     Layout: single measured column, findings as labelled rows, no cards
+     except the three that must be fixed first.
+  ────────────────────────────────────────────────────────────── */
+  :root {
+    --bg: #f5f6fa;
+    --surface: #ffffff;
+    --sunken: #eef0f7;
+    --ink: #171a33;
+    --ink-2: #3a3f5c;
+    --muted: #6b7191;
+    --line: #e0e3ef;
+    --line-strong: #c9cee0;
+    --signal: #3550f0;
+    --signal-soft: #e7eafd;
+    --bad: #c02b31;
+    --bad-soft: #fbe9ea;
+    --warn: #9a5b06;
+    --warn-soft: #fdf2dd;
+    --ok: #14703a;
+    --ok-soft: #e3f4e9;
+    --code-bg: #eceff8;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(23,26,51,.06), 0 8px 24px -16px rgba(23,26,51,.28);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1226;
+      --surface: #161a33;
+      --sunken: #1b2040;
+      --ink: #edeff7;
+      --ink-2: #c3c8dc;
+      --muted: #8f95b0;
+      --line: #272d4b;
+      --line-strong: #39405f;
+      --signal: #8b9bff;
+      --signal-soft: #222a55;
+      --bad: #ff8a8a;
+      --bad-soft: #3a1d24;
+      --warn: #f0b44c;
+      --warn-soft: #3a2d15;
+      --ok: #5fd99a;
+      --ok-soft: #16301f;
+      --code-bg: #1c2242;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.7);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1226;
+    --surface: #161a33;
+    --sunken: #1b2040;
+    --ink: #edeff7;
+    --ink-2: #c3c8dc;
+    --muted: #8f95b0;
+    --line: #272d4b;
+    --line-strong: #39405f;
+    --signal: #8b9bff;
+    --signal-soft: #222a55;
+    --bad: #ff8a8a;
+    --bad-soft: #3a1d24;
+    --warn: #f0b44c;
+    --warn-soft: #3a2d15;
+    --ok: #5fd99a;
+    --ok-soft: #16301f;
+    --code-bg: #1c2242;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.7);
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.62;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 5rem;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  .prose { max-width: 68ch; }
+
+  h1, h2, h3, h4 { font-family: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(2rem, 1.4rem + 2.6vw, 3rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.08; }
+  h2 { font-size: clamp(1.3rem, 1.1rem + .8vw, 1.6rem); font-weight: 650; letter-spacing: -.012em; margin-top: 3.5rem; }
+  h3 { font-size: 1.06rem; font-weight: 650; letter-spacing: -.005em; }
+  p { margin: 0; }
+  a { color: var(--signal); }
+  code, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86em; }
+  code { background: var(--code-bg); padding: .1em .34em; border-radius: 4px; white-space: nowrap; }
+  strong { font-weight: 650; }
+
+  /* header */
+  .hero { padding-block: 4rem 2.5rem; border-bottom: 1px solid var(--line); }
+  .eyebrow { font-family: "JetBrains Mono", monospace; font-size: .72rem; text-transform: uppercase; letter-spacing: .13em; color: var(--signal); font-weight: 500; }
+  .hero h1 { margin-top: .85rem; }
+  .lede { margin-top: 1.15rem; font-size: 1.14rem; color: var(--ink-2); max-width: 60ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin-top: 1.8rem; font-family: "JetBrains Mono", monospace; font-size: .76rem; color: var(--muted); }
+  .meta b { color: var(--ink-2); font-weight: 500; }
+
+  /* verdict strip */
+  .verdict { display: grid; gap: 1px; grid-template-columns: repeat(4, 1fr); background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: 2.6rem; }
+  .verdict div { background: var(--surface); padding: .95rem 1rem; }
+  .verdict .n { font-family: "Bricolage Grotesque", sans-serif; font-size: 1.9rem; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .verdict .l { font-size: .72rem; color: var(--muted); margin-top: .4rem; letter-spacing: .01em; }
+  .verdict .n.bad { color: var(--bad); }
+  .verdict .n.ok { color: var(--ok); }
+  @media (max-width: 620px) { .verdict { grid-template-columns: repeat(2, 1fr); } }
+
+  section { margin-top: 3.5rem; }
+  h2 + .prose, h2 + p { margin-top: .85rem; }
+
+  /* chips */
+  .chip { display: inline-flex; align-items: center; gap: .32em; font-family: "JetBrains Mono", monospace; font-size: .68rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; padding: .16rem .46rem; border-radius: 4px; white-space: nowrap; vertical-align: .08em; }
+  .chip.p0, .chip.fail { background: var(--bad-soft); color: var(--bad); }
+  .chip.p1 { background: var(--warn-soft); color: var(--warn); }
+  .chip.p2 { background: var(--sunken); color: var(--muted); }
+  .chip.pass { background: var(--ok-soft); color: var(--ok); }
+
+  /* evidence table */
+  .tbl-wrap { overflow-x: auto; margin-top: 1.3rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; min-width: 520px; }
+  th, td { text-align: left; padding: .62rem .9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; background: var(--sunken); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td .mono { color: var(--muted); }
+
+  /* findings */
+  .fix { border: 1px solid var(--line-strong); border-left: 3px solid var(--bad); border-radius: var(--radius); background: var(--surface); padding: 1.15rem 1.25rem; margin-top: 1rem; box-shadow: var(--shadow); }
+  .fix h3 { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+  .fix .body { margin-top: .55rem; color: var(--ink-2); font-size: .95rem; max-width: 66ch; }
+  .fix .fixln { margin-top: .7rem; font-size: .92rem; }
+  .fix .fixln::before { content: "Fix — "; font-weight: 650; color: var(--ok); }
+
+  ol.findings { list-style: none; padding: 0; margin: 1.1rem 0 0; display: grid; gap: .85rem; }
+  ol.findings li { display: grid; grid-template-columns: 2.4rem 1fr; gap: .9rem; font-size: .93rem; color: var(--ink-2); }
+  ol.findings li .idx { font-family: "JetBrains Mono", monospace; font-size: .76rem; color: var(--muted); padding-top: .22em; }
+  ol.findings li b { color: var(--ink); font-weight: 650; }
+  @media (max-width: 520px) { ol.findings li { grid-template-columns: 1fr; gap: .15rem; } }
+
+  /* two-column security */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin-top: 1.2rem; }
+  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.15rem; min-width: 0; }
+  .card h4 { font-size: .74rem; text-transform: uppercase; letter-spacing: .09em; font-family: "JetBrains Mono", monospace; font-weight: 500; color: var(--muted); margin-bottom: .7rem; }
+  .card ul { margin: 0; padding-left: 1.05rem; font-size: .9rem; color: var(--ink-2); display: grid; gap: .42rem; }
+  .card li::marker { color: var(--line-strong); }
+  .card.good { border-top: 3px solid var(--ok); }
+  .card.harden { border-top: 3px solid var(--warn); }
+
+  /* roadmap */
+  .phase { display: grid; grid-template-columns: 7.5rem 1fr; gap: 1.4rem; padding: 1.25rem 0; border-top: 1px solid var(--line); }
+  .phase:first-of-type { border-top: 0; }
+  .phase .tag { font-family: "JetBrains Mono", monospace; font-size: .74rem; color: var(--muted); }
+  .phase .tag b { display: block; color: var(--ink); font-size: .82rem; font-weight: 600; margin-bottom: .2rem; letter-spacing: .02em; }
+  .phase ul { margin: 0; padding-left: 1.05rem; font-size: .93rem; color: var(--ink-2); display: grid; gap: .4rem; }
+  @media (max-width: 620px) { .phase { grid-template-columns: 1fr; gap: .5rem; } }
+
+  .callout { background: var(--signal-soft); border-radius: var(--radius); padding: 1.05rem 1.2rem; margin-top: 1.4rem; font-size: .95rem; color: var(--ink-2); border: 1px solid color-mix(in srgb, var(--signal) 22%, transparent); }
+  .callout b { color: var(--ink); }
+
+  .note { font-size: .84rem; color: var(--muted); margin-top: .75rem; }
+  hr.soft { border: 0; border-top: 1px solid var(--line); margin: 2.6rem 0 0; }
+  footer { margin-top: 3.5rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: .84rem; color: var(--muted); }
+  ::selection { background: var(--signal-soft); }
+</style>
+
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">Technical audit · December 2026 · pre-fix snapshot</p>
+    <h1>hackBits holds up. Fix three things before users, then chase capture, not tracking.</h1>
+    <p class="lede">I read the whole codebase, built it, ran it, walked the real signup-to-registration flow in a browser, attacked the team boundary, and wrote two test harnesses for the parts nothing covered. The engineering is better than most hackathon projects. The product is solving the second-hardest problem, not the first.</p>
+    <p class="note" style="margin-top:1rem"><b>Status update:</b> every finding on this page has since been fixed or explicitly deferred. This is the report as written before the fixes landed. For current status see <span class="mono">HANDOFF.md</span>; for conventions and traps see <span class="mono">CLAUDE.md</span>.</p>
+    <div class="meta">
+      <span><b>commit</b> 544798a</span>
+      <span><b>stack</b> Next 16.5.1 · React 19 · Drizzle · PGlite/Postgres</span>
+      <span><b>size</b> ~7.6k lines · 21 tables</span>
+      <span><b>verdict</b> ship-ready, single-region</span>
+    </div>
+
+    <div class="verdict">
+      <div><p class="n">3</p><p class="l">must fix first</p></div>
+      <div><p class="n bad">1</p><p class="l">confirmed data bug</p></div>
+      <div><p class="n ok">51</p><p class="l">checks passing</p></div>
+      <div><p class="n">0</p><p class="l">cross-team leaks</p></div>
+    </div>
+  </header>
+
+  <!-- ══════════ EVIDENCE ══════════ -->
+  <section>
+    <h2>What I actually ran</h2>
+    <p class="prose">Everything below was executed against this commit, not inferred from reading. The two harnesses marked <span class="mono">new</span> are left in <span class="mono">scripts/</span> so you can re-run them.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Check</th><th>Scope</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>tsc --noEmit</code> · <code>eslint</code> · <code>next build</code></td><td>whole repo</td><td><span class="chip pass">pass</span></td></tr>
+          <tr><td>Full UI walkthrough, production build</td><td>signup → team → Quick Add → save → register</td><td><span class="chip pass">pass</span></td></tr>
+          <tr><td>Quick Add parser, live in the form</td><td>name, organizer, mode, deadline, team code, prize</td><td><span class="chip pass">6/6 fields</span></td></tr>
+          <tr><td>Cross-team isolation</td><td>2 users, 2 teams, 5 routes</td><td><span class="chip pass">404, no leak</span></td></tr>
+          <tr><td>Reminder engine harness <span class="mono">new</span></td><td>tiers, idempotency, retries, short-circuits</td><td><span class="chip pass">13/13</span></td></tr>
+          <tr><td>Logic harness <span class="mono">new</span></td><td>parsing, URLs, timezones, reg math, roles</td><td><span class="chip fail">22/23</span></td></tr>
+          <tr><td>Upload validation</td><td>magic bytes, type, size</td><td><span class="chip pass">7/7</span></td></tr>
+          <tr><td>Project smoke suite <code>npm run test:e2e</code></td><td>auth redirects, headers, cron, parser</td><td><span class="chip pass">pass</span></td></tr>
+          <tr><td>Cron cost at 200 hackathons</td><td>20 teams × 10</td><td><span class="chip pass">2.4 s cold · 0.6 s idle</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="note">Two environment results I could not attribute to the app, and won't claim as defects: <code>next dev</code> under Turbopack never hydrated in my headless browser (the production build did, and every action worked there), and PGlite is genuinely single-process — opening the same <code>.data</code> directory from a second process corrupts it and every route then returns 500. That second one is worth knowing before anyone runs <code>npm run reminders</code> while <code>npm run dev</code> is up.</p>
+  </section>
+
+  <!-- ══════════ P1 ══════════ -->
+  <section>
+    <h2>Fix these three first</h2>
+
+    <article class="fix">
+      <h3><span class="chip p0">P1</span> A team can be left with no owner, permanently</h3>
+      <p class="body"><code>changeRole</code> demotes the current owner <em>before</em> it promotes the target, and never checks that the target is actually a member. Pass a stale or forged <span class="mono">userId</span> and the transaction demotes you to admin and promotes nobody. The team now has zero owners — and since <code>changeRole</code> and <code>removeMember</code> both require the owner role, no one can ever fix it. I reproduced it: the replay ends with <span class="mono">["admin"]</span>.</p>
+      <p class="fixln">Verify the target is a member inside the transaction, and promote before demoting.</p>
+      <p class="note mono">src/actions/team.ts:115–131</p>
+    </article>
+
+    <article class="fix">
+      <h3><span class="chip p0">P1</span> The task drawer shows the previous task's values</h3>
+      <p class="body">The drawer isn't keyed and its form uses uncontrolled <code>defaultValue</code> inputs. Open task A, edit its title, then open task B without saving: B's drawer still shows A's text, because the component is reconciled rather than remounted. Save, and you have written A's title onto B. This is the one finding that quietly corrupts data during normal use.</p>
+      <p class="fixln">Add <code>key={task.id}</code> to the drawer — the registration form already does exactly this.</p>
+      <p class="note mono">src/components/task-detail.tsx:35 · src/app/(app)/hackathons/[id]/tasks/page.tsx:68</p>
+    </article>
+
+    <article class="fix">
+      <h3><span class="chip p0">P1</span> There is no error, not-found, or loading boundary anywhere</h3>
+      <p class="body">The app enforces isolation with <code>notFound()</code>, which means "you can't see this" is the single most common failure a user meets. Today it falls through to Next's bare default: in my run, requesting another team's hackathon as a signed-in user painted an empty white page inside the app shell, with no message and no way back. A thrown page error gives a 500 with the same lack of recovery, and a slow page gives nothing at all. I can't prove the blank paint is the app rather than my headless browser — the safe reading is that there is no boundary to fall back on either way.</p>
+      <p class="fixln">Add <code>app/not-found.tsx</code>, a route-group <code>error.tsx</code>, and <code>loading.tsx</code> skeletons. Make the 404 name what happened and offer a route back.</p>
+      <p class="note mono">no not-found.tsx · error.tsx · loading.tsx exists in src/</p>
+    </article>
+  </section>
+
+  <!-- ══════════ P2 ══════════ -->
+  <section>
+    <h2>The rest, ranked</h2>
+    <ol class="findings">
+      <li><span class="idx">04</span><span><b>The duplicate-link block has no override.</b> <code>allowDuplicate</code> is validated then thrown away, so a team can never track two rounds of the same hackathon that share a registration URL — a real pattern for annual events. <span class="mono">validation.ts:69 · hackathons.ts:28</span></span></li>
+      <li><span class="idx">05</span><span><b>Calendar counts are wrong in week view.</b> The slice is 12 but the label subtracts a hardcoded 3, so a day with 14 events renders 12 and says "+11 more". <span class="mono">calendar/page.tsx:206</span></span></li>
+      <li><span class="idx">06</span><span><b>Meetings have no end time.</b> <span class="mono">team_events.endsAt</span> exists in the schema and is never written or read, so an event's duration is lost. <span class="mono">schema.ts:227</span></span></li>
+      <li><span class="idx">07</span><span><b>Two delete paths skip the permission check the others enforce.</b> Any member can delete any project doc or submission requirement, while tasks and resources require creator-or-admin. <span class="mono">project.ts:200, 274</span></span></li>
+      <li><span class="idx">08</span><span><b>Nudges ignore reminder preferences.</b> A teammate who turned registration reminders off can still be nudged by email. <span class="mono">hackathons.ts:237</span></span></li>
+      <li><span class="idx">09</span><span><b>Destructive actions fire on one click.</b> Deleting a meeting, removing a submission requirement, and ownership transfer all skip the <code>ConfirmButton</code> the codebase already ships. The last one silently demotes you.</span></li>
+      <li><span class="idx">10</span><span><b>"Add the usual six" has no pending guard.</b> A double-tap inserts twelve rows. <span class="mono">submission/page.tsx:72</span></span></li>
+      <li><span class="idx">11</span><span><b>Countdown tiles read "Registration · Registration deadline".</b> The kind label and the event title duplicate, so every card truncates to the same string. Show the kind once.</span></li>
+    </ol>
+  </section>
+
+  <!-- ══════════ SECURITY ══════════ -->
+  <section>
+    <h2>Security</h2>
+    <p class="prose">This is the strongest part of the codebase. Authorization is resolved from the database on every request, never from client input, and cross-team access is indistinguishable from a missing record. I tried it as a second user: five routes, all 404, no name, no team code, nothing in the list pages.</p>
+
+    <div class="cols">
+      <div class="card good">
+        <h4>Holds up</h4>
+        <ul>
+          <li>Every read and write passes a DB-derived membership guard; 404 on mismatch.</li>
+          <li>Session tokens are stored only as SHA-256; bcrypt at cost 11; constant-ish-time login.</li>
+          <li>RLS deny-all on all 21 tables — verified against the schema.</li>
+          <li>SSRF guard re-validates every redirect hop, rejects private ranges, caps at 2 MB.</li>
+          <li>Uploads checked by magic bytes, served with <code>nosniff</code> + sandbox CSP + <code>private, no-store</code>.</li>
+          <li>Cron secret compared with <code>timingSafeEqual</code>; <code>?now=</code> disabled in production.</li>
+          <li><code>noindex</code>, frame-deny, referrer and permissions policies on every route.</li>
+        </ul>
+      </div>
+      <div class="card harden">
+        <h4>Harden</h4>
+        <ul>
+          <li><b>Rate limits trust <code>X-Forwarded-For</code> directly.</b> Off a trusted proxy that header is spoofable, which resets every IP-based limit — login, signup, nudges, link fetching. Trust it only behind a proxy you control.</li>
+          <li>The limiter is per-process memory, so limits vanish on restart and don't span instances. Documented; move to Upstash when you scale.</li>
+          <li>Login is limited per <span class="mono">ip+email</span>, so rotating the email side-steps the per-IP ceiling. Add a second per-IP bucket.</li>
+          <li>No email verification, so anyone can sign up with an address that isn't theirs and take the reminders.</li>
+          <li>No CSP on app pages (only on file downloads).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ SYSTEM DESIGN ══════════ -->
+  <section>
+    <h2>System design</h2>
+
+    <h3>Data model</h3>
+    <p class="prose">Normalized, enum-typed, team-scoped foreign keys with cascade deletes, a normalized-URL uniqueness guard, and indexes on every column the dashboard filters by. Registration rows are seeded per member rather than assumed, and the "fully registered" rule correctly excludes people who opted out. The one table that isn't earning its place is <code>integrations</code> — created, RLS'd, and never read or written.</p>
+
+    <h3>Scale</h3>
+    <p class="prose">Every workspace page loads the team's whole world in about six queries and aggregates in memory, which is the right call at ten members and forty hackathons. The reminder cron is the part with a shape to watch: it scans every team's hackathons in the window inside one request. I measured 200 hackathons at 2.4 s cold and 0.6 s idle, so it is not a today problem — but it is linear in all teams and has a 300 s ceiling, so at some size it needs batching by team rather than one pass.</p>
+
+    <div class="callout">
+      <b>Unbounded tables.</b> <code>email_delivery_logs</code> stores the full HTML and text of every email forever; <code>notifications</code>, <code>reminder_log</code> and <code>audit_logs</code> have no retention either. None of these has a cleanup job, and there is no pagination anywhere. At a few hundred teams this is the first thing that will surprise you on a storage bill or a slow query.
+    </div>
+
+    <h3>Reliability</h3>
+    <p class="prose">This is genuinely well built. Each reminder claims a unique key with <code>INSERT … ON CONFLICT DO NOTHING</code> before sending, so overlapping cron runs cannot double-send — my harness confirmed an immediate re-run sends exactly zero. Failed emails back off exponentially and stop after five attempts. The gaps are operational: no dead-letter view beyond a status column, no alerting, and a crash mid-run leaves work for the next tick rather than resuming.</p>
+
+    <h3>Observability and operations</h3>
+    <p class="prose">There is a liveness endpoint and there are console logs. There are no structured logs, metrics, traces, or error reporting, so a run that sends 600 emails and a run that sends zero look the same in production unless you read the response body. More importantly, <b>nothing runs the checks on every push</b>: the only workflow in <code>.github/workflows</code> is the reminder scheduler. Type-check, lint, build and the smoke suite are all manual. That single omission is the highest-leverage fix on this list after the three P1s.</p>
+  </section>
+
+  <!-- ══════════ INTERFACE ══════════ -->
+  <section>
+    <h2>Interface and accessibility</h2>
+    <p class="prose">Layout holds up: the dashboard and calendar are clean at 1440 px and at 390 px with no horizontal overflow, and the palette, spacing and type are consistent across every page I opened. The defects are in state and in the keyboard path.</p>
+
+    <ol class="findings">
+      <li><span class="idx">A11y</span><span><b>The task drawer claims to be a modal but isn't.</b> It sets <code>aria-modal="true"</code> without trapping focus or handling Escape, and the full-screen backdrop is itself the first focus stop. A keyboard user Tabs into the board behind it.</span></li>
+      <li><span class="idx">A11y</span><span><b>Selected tabs and filters are colour-only.</b> Month/Week/Agenda, List/Kanban and All/Unread carry no <code>aria-current</code> or <code>aria-pressed</code>, so a screen reader can't tell which view is active.</span></li>
+      <li><span class="idx">A11y</span><span><b>On phones the calendar hides event text and shows unlabelled dots.</b> The only signal for a busy day is a row of coloured dots with no accessible name, and tapping a day updates a panel below the fold without scrolling to it.</span></li>
+      <li><span class="idx">A11y</span><span><b>Avatars expose initials only and progress bars have no name.</b> On the board the avatar is the sole assignee indicator, so assistive tech reads "AR" and nothing else; the team page repeats an unnamed "50%" bar per member.</span></li>
+      <li><span class="idx">UX</span><span><b>Form errors can be invisible.</b> The banner only renders when the action returns a summary error, and several forms never render per-field errors at all — the user is told to "check the highlighted fields" with nothing highlighted.</span></li>
+      <li><span class="idx">UX</span><span><b>Copy fails silently on plain HTTP.</b> <code>navigator.clipboard</code> is undefined outside a secure context, so the copy button never flips to "Copied" on a LAN preview.</span></li>
+      <li><span class="idx">UX</span><span><b>The active hackathon tab can be off-screen on mobile.</b> The tab strip scrolls horizontally and never scrolls the selected tab into view.</span></li>
+      <li><span class="idx">UX</span><span><b>An empty filter looks like an empty team.</b> The task page defaults to "Assigned to me"; a new member with nothing assigned sees no tasks and no explanation.</span></li>
+    </ol>
+  </section>
+
+  <!-- ══════════ PRODUCT ══════════ -->
+  <section>
+    <h2>The student's real problem</h2>
+    <p class="prose">I read this as a student with three hackathons open, a WhatsApp group that moves faster than any tracker, and a registration window that closes while you're in a lecture. The workflow has six steps, and hackBits currently owns the last three.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Step</th><th>What actually happens</th><th>hackBits today</th></tr></thead>
+        <tbody>
+          <tr><td><b>1. Find</b></td><td>Unstop, Devfolio, a LinkedIn post, a friend's DM, a poster in the corridor.</td><td>Nothing today — but cheaper to build than expected.</td></tr>
+          <tr><td><b>2. Capture</b></td><td>Save the link at midnight; lose it by Tuesday.</td><td>Manual paste, or one sentence of Quick Add.</td></tr>
+          <tr><td><b>3. Decide</b></td><td>Does it fit the team size, eligibility, dates, travel?</td><td>Fields exist; nothing checks them.</td></tr>
+          <tr><td><b>4. Register</b></td><td>Every member registers separately; one person always forgets.</td><td><b>Strong.</b> Per-member checklist, nudges, "fully registered" rule.</td></tr>
+          <tr><td><b>5. Build</b></td><td>Tasks, repo, demo, slides, deploy.</td><td><b>Strong.</b> Board, docs, submission checklist.</td></tr>
+          <tr><td><b>6. Submit</b></td><td>Platform form plus a confirmation email nobody keeps.</td><td>Checklist and submitted-by record.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="prose" style="margin-top:1.4rem">Steps 4 through 6 are the hard part to build and they're done well. But students don't lose hackathons at step 4 — they lose them at step 2, and they never get to 4. The product's ceiling isn't its features, it's the fact that every hackathon costs a manual data-entry session at exactly the moment you have the least patience. <b>Tax the capture, and the rest of the app gets used more.</b></p>
+
+    <h3 style="margin-top:2rem">Multi-team needs a real model</h3>
+    <p class="prose">Today a hackathon belongs to exactly one team. That matches "one workspace per hackathon", but not student life: you're in your college's SIH team, your friends' weekend team, and your own watchlist. Switching works, but each team is a silo — you can't watch a hackathon before you have a team, can't reuse your own registration history, and two teams entering the same event create two disconnected records. The smallest useful change is a <b>personal space</b> outside any team: a watchlist you can attach a hackathon to before deciding, and a profile that carries your registration history across teams. That's additive — it doesn't disturb the isolation model, which is worth protecting.</p>
+  </section>
+
+  <!-- ══════════ CONNECTORS ══════════ -->
+  <section id="connectors">
+    <h2>Connectors: what's actually buildable</h2>
+    <p class="prose">These were probed live against the running services, not recalled. The short version: three of the platforms you named are far more accessible than I expected — two have working undocumented APIs and one publishes an official feed. Unstop is the exception, and it actively blocks automated clients.</p>
+    <div id="connector-body">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Source</th><th>What's actually there</th><th>Verdict</th><th>Effort</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>Devpost</b></td>
+              <td><code>GET devpost.com/api/hackathons</code> returns JSON with no auth — title, url, dates, themes, prize, registration count, organizer. Paginated via <code>page</code> / <code>per_page</code>, filterable by <code>challenge_type</code>. Not officially documented.</td>
+              <td><span class="chip pass">works</span></td>
+              <td><span class="chip pass">hours</span></td>
+            </tr>
+            <tr>
+              <td><b>Devfolio</b></td>
+              <td>Anonymous GraphQL at <code>POST api.devfolio.co/v1/graphql</code>. A <code>hackathons(...)</code> query returns slug, name, dates, city, participant count, themes and prizes. Introspection is blocked, so field names are discover-by-probing.</td>
+              <td><span class="chip pass">works</span></td>
+              <td><span class="chip pass">hours</span></td>
+            </tr>
+            <tr>
+              <td><b>MLH</b></td>
+              <td>Official machine-readable season feed: <code>mlh.com/seasons/&lt;year&gt;/events.md</code> — a markdown table of every event with dates, location and format.</td>
+              <td><span class="chip pass">official</span></td>
+              <td><span class="chip pass">hours</span></td>
+            </tr>
+            <tr>
+              <td><b>Unstop</b></td>
+              <td>No developer portal and no feed. <code>/api/public/competition</code> exists but returns an empty array anonymously. Curl and headless browsers get a "Please Wait" interstitial; their client blocks known bot user-agents. No JSON-LD, no working sitemap.</td>
+              <td><span class="chip p0">blocked</span></td>
+              <td><span class="chip p0">don't</span></td>
+            </tr>
+            <tr>
+              <td><b>HackerEarth</b></td>
+              <td>No public challenge API found; the challenges page carries no structured data.</td>
+              <td><span class="chip p0">blocked</span></td>
+              <td><span class="chip p0">skip</span></td>
+            </tr>
+            <tr>
+              <td><b>Kaggle</b></td>
+              <td>A real API, but it requires a per-user credentialed token.</td>
+              <td><span class="chip p1">credentialed</span></td>
+              <td><span class="chip p1">defer</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:2.2rem">Discovery is cheaper than I expected</h3>
+      <p class="prose" style="margin-top:.7rem">This changes the recommendation. Two of the three platforms you named give you a clean JSON listing today, and MLH publishes an official feed. That means <b>step 1 of the workflow — find — is a weekend, not a rewrite.</b> A discovery screen that lists open hackathons from Devpost, Devfolio and MLH, filtered by dates and format, is the single most differentiating thing you could ship after the foundations.</p>
+      <p class="prose" style="margin-top:.7rem">The discipline that makes it safe: every source behind one <code>SourceAdapter</code> interface, results cached with a short TTL, one polite server-side request per source per refresh, and a hard rule that a failing source shows a stale list rather than an error. Undocumented endpoints change — that is exactly why the seam matters. Ship it so a broken source is one file to fix, and never let a third party's outage break "add hackathon".</p>
+
+      <h3 style="margin-top:2.2rem">Gmail is the expensive one</h3>
+      <p class="prose" style="margin-top:.7rem"><code>gmail.readonly</code> and <code>gmail.metadata</code> are both Google <b>restricted</b> scopes — metadata is not a loophole. Storing or transmitting that data requires a security assessment, and restricted apps need annual re-verification. Staying in OAuth "Testing" mode avoids that, but testing-mode refresh tokens expire in <b>seven days</b>, so every user would re-consent weekly. There is no version of "connect your Gmail" that ships cheaply.</p>
+      <p class="prose" style="margin-top:.7rem">The forwarding address gets the same outcome for none of that cost: give each team an address, forward the platform's confirmation email, parse on arrival. It also covers Unstop, which has no API at all — the confirmation email is the one interface every platform shares.</p>
+
+      <h3 style="margin-top:2.2rem">Two more that need no permission</h3>
+      <p class="prose" style="margin-top:.7rem">An <b>ICS feed</b> per team puts every deadline in Google, Apple and Outlook calendars by subscription URL — no OAuth, no consent screen, no verification. Google documents the "add calendar from URL" flow directly. It polls on its own schedule, so a change can take a while to appear; that is the trade for zero setup.</p>
+      <p class="prose" style="margin-top:.7rem"><b>Slack and Discord incoming webhooks</b> are a URL a channel admin pastes in, with no bot user and no OAuth. That is where a student team actually reads messages.</p>
+
+      <div class="callout">
+        <b>Where the config goes.</b> The <code>integrations</code> table already exists, is already team-scoped and already RLS-locked — and nothing reads or writes it. It is the natural home for a webhook URL, a feed token and a forwarding address. That turns a dead table into your extension point with no migration.
+      </div>
+
+      <p class="prose" style="margin-top:1.4rem"><b>Order I'd build them:</b> Devpost listing first (one GET, densest data) → Devfolio behind the same adapter → MLH season feed → ICS out → Slack/Discord webhooks → email-in. Gmail never.</p>
+      <p class="note">Caveats worth keeping: Devpost and Devfolio endpoints are undocumented, so treat them as unsupported and expect breakage. Devfolio's <code>robots.txt</code> bans AI crawlers by user-agent — a server-side fetch with your own client name is fine, an AI-agent user-agent is not. Unstop's terms could not be retrieved past their bot challenge, so I can't tell you scraping is allowed; the blocking behaviour is reason enough to skip it.</p>
+    </div>
+  </section>
+
+  <!-- ══════════ ROADMAP ══════════ -->
+  <section>
+    <h2>Roadmap</h2>
+    <div>
+      <div class="phase">
+        <p class="tag"><b>Now</b>before users</p>
+        <ul>
+          <li>Fix the ownerless-team bug, the unkeyed task drawer, and add the three boundaries.</li>
+          <li>Add a CI workflow: typecheck, lint, build, smoke suite on every push.</li>
+          <li>Commit the two harnesses in <span class="mono">scripts/</span> and wire them into CI.</li>
+          <li>Stop trusting <code>X-Forwarded-For</code> unless a proxy sets it; add a per-IP login bucket.</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <p class="tag"><b>Next</b>the capture problem</p>
+        <ul>
+          <li><b>Discovery from Devpost and Devfolio</b>, behind one <code>SourceAdapter</code>, with MLH's official feed. This is the feature nobody else in this niche ships well.</li>
+          <li><b>ICS feed per team</b> — no OAuth, no verification, works with every calendar app.</li>
+          <li><b>Discord and Slack webhooks</b> for reminders — where students actually read messages.</li>
+          <li><b>Email-in address</b> per team, so a forwarded confirmation drafts the hackathon. The only path that covers Unstop.</li>
+          <li>Eligibility and team-size checks against the fields already in the schema.</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <p class="tag"><b>Later</b>the durable ones</p>
+        <ul>
+          <li>A personal space: watchlist and registration history across teams.</li>
+          <li>A source-adapter interface behind a flag, so any platform with a documented feed can be added without touching the core.</li>
+          <li>Object storage for attachments; retention policies on the four unbounded tables.</li>
+          <li>Structured logging and error reporting before you have real traffic to regret.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <hr class="soft">
+  <footer>
+    <p>Audit run against commit <span class="mono">544798a</span> on 17 December 2026. The two new harnesses are <span class="mono">scripts/audit-reminders.ts</span> and <span class="mono">scripts/audit-logic.ts</span>; both pass everything except the role invariant, which is the reproduced P1 above. No application source was modified.</p>
+  </footer>
+
+</div>

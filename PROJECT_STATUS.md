@@ -1,6 +1,68 @@
 # hackBits: project status
 
-_Last updated 15 Dec 2026._
+_Last updated 17 Dec 2026._
+
+## Audit round — 17 Dec 2026
+
+A full read-through, build, browser walkthrough and two new test harnesses turned up a
+handful of defects. All were fixed in this pass; `npm run typecheck`, `npm run lint`,
+`next build`, both harnesses and the smoke suite are green.
+
+**Correctness**
+
+- Team role changes can no longer leave a team without an owner. The logic moved to
+  `src/lib/roles.ts` (framework-free) and now verifies the target is a member and
+  promotes before demoting. Covered by `scripts/audit-logic.ts`.
+- The task drawer is keyed on the task id, so opening one task no longer shows the
+  previous task's values and cannot write them onto the wrong task.
+- Project docs and submission requirements now require the creator or a manager to
+  delete, matching tasks and resources.
+- Duplicate-link detection can be overridden ("Add it anyway"), so two rounds of the
+  same hackathon can share a registration URL. The unique index was relaxed to a plain
+  index in `drizzle/0002_legal_banshee.sql`; the app-level check stays the default guard.
+- Team events accept an optional end time (`team_events.ends_at` is now written and shown).
+- Nudges respect the recipient's `registrationReminders` preference.
+- React resets an uncontrolled `<form action>` after the action resolves — including on
+  validation errors — which used to blank every form. The hackathon form echoes its
+  values back, and `ActionForm` restores what was submitted, so a typo no longer costs
+  the user their input.
+
+**Boundaries**
+
+- Added `app/(app)/not-found.tsx`, `app/not-found.tsx`, `app/(app)/error.tsx`,
+  `app/global-error.tsx`, and loading skeletons for the dashboard, calendar and tasks.
+  Cross-team access now explains what happened instead of rendering a blank page, and
+  a thrown page error shows a recoverable screen instead of a raw 500.
+- Loading skeletons are deliberately not at the `(app)` group level: a Suspense boundary
+  there makes `notFound()` run after the shell flushes, which turns the 404 into a 200.
+  Keeping the 404 status matters because it is how team isolation is signalled.
+
+**Security**
+
+- `clientIp()` no longer trusts `X-Forwarded-For` unconditionally — only on Vercel, or
+  when `TRUST_PROXY=1` says a proxy you control sets it. Previously any client could
+  rotate that header and reset every IP-based rate limit.
+- Login gained a per-IP bucket; the per-email bucket alone could be side-stepped by
+  rotating the email.
+- Added a Content-Security-Policy on all routes. `script-src` includes `'unsafe-inline'`
+  because Next's bootstrap is inline; a nonce-based policy via `proxy.ts` is the follow-up.
+
+**Accessibility and UX**
+
+- Avatars expose the person's name, progress bars take a label, the mobile nav is a real
+  dialog (Escape, focus in/out, scroll lock), and the task drawer traps focus and closes
+  on Escape.
+- Selected tabs and filters carry `aria-current`; calendar dots name their events; the
+  active hackathon tab scrolls into view.
+- Destructive actions (remove a meeting, remove a requirement, transfer ownership) ask
+  for confirmation; "add the usual six" cannot be double-submitted.
+- Corrected the `+N more` count in week view, the duplicated countdown label, and the
+  empty-filter state on `/tasks`.
+
+**Operations**
+
+- CI now runs on every push and PR: `.github/workflows/ci.yml` does typecheck, lint,
+  build, and both audit harnesses.
 
 ## Summary
 
@@ -67,11 +129,12 @@ Test accounts are listed in `scripts/test-accounts.example.json`.
 
 ## Known limitations
 
-- **Rate limiting is in memory, per instance.** It works on a single server but resets on restart and isn't shared across serverless instances. Swap in Redis or Upstash for multi-instance production.
+- **Rate limiting is in memory, per instance.** It works on a single server but resets on restart and isn't shared across serverless instances. Swap in Redis or Upstash for multi-instance production. IP limits are also only as trustworthy as the proxy in front of them — see `TRUST_PROXY`.
+- **The CSP uses `'unsafe-inline'` for scripts.** Next's bootstrap is inline, so removing it needs a per-request nonce applied in `proxy.ts`. Until then the policy still blocks external script injection but not injected inline script.
 - **SSRF guard on link fetching** checks DNS before connecting and blocks private ranges and redirects to them. A DNS-rebinding race between the check and the connect is theoretically possible. For stricter isolation, pin the resolved IP or run the fetch through an egress proxy.
 - **Link extraction is deterministic** (JSON-LD, meta tags, dates near keywords). Pages rendered with JavaScript expose little. There's no AI extraction.
-- The calendar week view shows 3 events per day and then "+N more", a fixed cap.
-- PGlite is single-process. Use a real Postgres for anything beyond local dev or a one-instance demo.
+- The calendar week view shows up to 12 events per day, month up to 3, then "+N more".
+- PGlite is single-process. Use a real Postgres for anything beyond local dev or a one-instance demo, and never open the same `.data` directory from two processes — it corrupts and every route returns 500.
 - Files are stored in Postgres (`bytea`, 5 MB cap). Fine for proofs and small assets; move to object storage for larger files.
 - Integrations (Slack, Discord, Google Calendar sync) exist only as a table.
 
@@ -89,7 +152,10 @@ Before serious traffic, move rate limiting to a shared store.
 ## Next steps
 
 1. Shared rate limiter (Upstash Redis).
-2. Playwright end-to-end suite that automates scenarios 1–10 (today they're manual plus the `test:e2e` smoke script).
-3. Slack and Discord webhooks for reminders; Google Calendar export (ICS feed).
-4. Optional AI-assisted extraction for JavaScript-rendered pages, with every value marked by source and confirmed by the user.
-5. Object storage for attachments.
+2. Nonce-based CSP via `proxy.ts`, replacing `script-src 'unsafe-inline'`.
+3. Retention policies for `email_delivery_logs`, `notifications`, `reminder_log` and `audit_logs`, which currently grow without bound.
+4. Playwright end-to-end suite that automates the manual scenarios above.
+5. ICS feed per team (no OAuth), then Slack/Discord webhook reminders.
+6. Discovery from Devpost's `/api/hackathons` and Devfolio's GraphQL endpoint behind one `SourceAdapter`, plus MLH's official season feed. Unstop has no usable API and blocks automated clients.
+7. Email-in address per team, so a forwarded confirmation drafts the hackathon — the only route that covers platforms with no API.
+8. Object storage for attachments.

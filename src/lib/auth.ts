@@ -89,7 +89,21 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
+/**
+ * Resolve the client IP used for rate limiting.
+ *
+ * `x-forwarded-for` is client-controlled unless a trusted proxy overwrites it.
+ * Trusting it unconditionally lets anyone rotate the header and reset every
+ * IP-based limit, so only honour it on Vercel or when the operator opts in via
+ * TRUST_PROXY=1 (e.g. their own reverse proxy). Otherwise use x-real-ip, and
+ * fall back to a constant for local/dev where no IP is available.
+ */
 export async function clientIp() {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+  const trustProxy = !!process.env.VERCEL || process.env.TRUST_PROXY === "1";
+  if (trustProxy) {
+    const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (forwarded) return forwarded;
+  }
+  return h.get("x-real-ip")?.trim() || "local";
 }

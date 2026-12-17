@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition, useEffect } from "react";
+import { useActionState, useState, useTransition, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -57,17 +57,26 @@ export function HackathonForm({
   extract?: (url: string) => Promise<SmartResult>;
 }) {
   const [state, formAction] = useActionState(action, null);
-  const { register, setValue } = useForm<HackathonFormValues>({ defaultValues: initial });
+  const { register, setValue, reset } = useForm<HackathonFormValues>({ defaultValues: initial });
   const [filled, setFilled] = useState<Record<string, string>>({});
   const [dupe, setDupe] = useState<{ id: string; name: string } | null>(null);
   const [link, setLink] = useState("");
   const [sentence, setSentence] = useState("");
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<"link" | "text" | null>(null);
+  const allowDuplicateRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (state?.error && !state.fieldErrors) toast.error(state.error);
   }, [state]);
+
+  // React resets an uncontrolled <form action> once the action resolves, so a
+  // rejected submit would blank the whole form. The actions echo the submitted
+  // values back; put them back so a typo never costs the user their input.
+  useEffect(() => {
+    const values = (state?.data as { values?: HackathonFormValues } | undefined)?.values;
+    if (state && state.ok === false && values) reset(values);
+  }, [state, reset]);
   const stateDupeId = (state?.data as { duplicateId?: string } | undefined)?.duplicateId;
   const shownDupe = dupe ?? (stateDupeId ? { id: stateDupeId, name: "this hackathon" } : null);
 
@@ -159,6 +168,24 @@ export function HackathonForm({
       <form action={formAction} className="flex flex-col gap-6">
         {state?.error && state.fieldErrors && <p className="rounded-[var(--radius-control)] bg-bad-soft px-3 py-2 text-sm text-bad">{state.error}</p>}
         {initial.id && <input type="hidden" name="id" value={initial.id} />}
+
+        {shownDupe && (
+          <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-panel)] border border-warn/40 bg-warn-soft px-4 py-3">
+            <input ref={allowDuplicateRef} type="hidden" name="allowDuplicate" defaultValue="" />
+            <p className="text-sm text-ink-2">
+              Tracking another round with the same link? You can still add it as a separate entry.
+            </p>
+            <Button
+              type="submit"
+              variant="secondary"
+              onClick={() => {
+                if (allowDuplicateRef.current) allowDuplicateRef.current.value = "true";
+              }}
+            >
+              Add it anyway
+            </Button>
+          </div>
+        )}
 
         <Panel className="p-5">
           <h2 className="t-title mb-4">Basics</h2>

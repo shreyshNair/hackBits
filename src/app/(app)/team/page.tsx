@@ -5,7 +5,7 @@ import { loadWorkspace, isLive } from "@/lib/queries";
 import { appUrl } from "@/lib/server-utils";
 import { fmt } from "@/lib/utils";
 import { regenerateInvite, updateTeamSettings, changeRole, removeMember, leaveTeam } from "@/actions/team";
-import { Panel, PanelHeader, PageHeader, Avatar, Chip, Input, Check, Select, Button, Progress } from "@/components/ui";
+import { Panel, PanelHeader, PageHeader, Avatar, Chip, Input, Check, Select, Progress } from "@/components/ui";
 import { ActionForm, SubmitButton, CopyButton, ConfirmButton, FlashToast } from "@/components/client";
 
 export const metadata = { title: "Team" };
@@ -103,7 +103,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       {p?.githubUrl && <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className="text-[12.5px] text-signal hover:underline">GitHub</a>}
                       <div className="mt-2 grid max-w-[360px] grid-cols-[88px_1fr_40px] items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">
                         <span>Registered</span>
-                        <Progress value={regs.length ? (reg / regs.length) * 100 : 0} toneClass="bg-ok" />
+                        <Progress value={regs.length ? (reg / regs.length) * 100 : 0} toneClass="bg-ok" label={`${m.name}: registered ${reg} of ${regs.length}`} />
                         <span className="text-right tabular-nums">{reg}/{regs.length}</span>
                       </div>
                       <p className="mt-1 text-[12.5px] text-muted">{open} open task{open === 1 ? "" : "s"}{over ? <span className="text-bad"> · {over} overdue</span> : null}</p>
@@ -118,7 +118,13 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                             <option value="admin">Admin</option>
                             <option value="owner">Owner (transfer)</option>
                           </Select>
-                          <Button variant="secondary" size="sm">Set</Button>
+                          <ConfirmButton
+                            variant="secondary"
+                            size="sm"
+                            message={`Make ${m.name} the owner? You become an admin and can't undo this without them.`}
+                          >
+                            Set
+                          </ConfirmButton>
                         </form>
                       </div>
                     )}

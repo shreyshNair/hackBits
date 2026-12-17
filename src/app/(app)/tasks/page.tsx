@@ -3,7 +3,7 @@ import { requireActiveTeam } from "@/lib/team";
 import { loadWorkspace } from "@/lib/queries";
 import { toBoardTasks } from "@/lib/task-view";
 import { TaskBoard } from "@/components/task-board";
-import { PageHeader, Select, Button, Panel, Empty } from "@/components/ui";
+import { PageHeader, Select, Button, ButtonLink, Panel, Empty } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Tasks" };
@@ -26,6 +26,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     .sort((a, b) => (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity));
   const board = await toBoardTasks(filtered);
   const q = (v: string) => `/tasks?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, x]) => x)), view: v })}`;
+  const everyoneHref = `/tasks?${new URLSearchParams({ view, who: "all" })}`;
 
   return (
     <>
@@ -33,7 +34,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-[var(--radius-control)] border border-line bg-sunken p-0.5 text-sm">
           {(["list", "board"] as const).map((v) => (
-            <Link key={v} href={q(v)} className={cn("rounded-[5px] px-3 py-1 text-muted", view === v && "bg-surface font-semibold text-ink shadow-sm")}>
+            <Link key={v} href={q(v)} aria-current={view === v ? "page" : undefined} className={cn("rounded-[5px] px-3 py-1 text-muted", view === v && "bg-surface font-semibold text-ink shadow-sm")}>
               {v === "board" ? "Kanban" : "List"}
             </Link>
           ))}
@@ -64,6 +65,19 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       {all.length === 0 ? (
         <Panel>
           <Empty title="No tasks yet">Open a hackathon and add tasks on its Tasks tab.</Empty>
+        </Panel>
+      ) : filtered.length === 0 ? (
+        <Panel>
+          <Empty
+            title="No tasks match this filter"
+            action={
+              <ButtonLink variant="secondary" href={everyoneHref}>
+                {who === "all" ? "Clear filters" : "Show everyone's tasks"}
+              </ButtonLink>
+            }
+          >
+            Your team has {all.length} {all.length === 1 ? "task" : "tasks"}, but none match the current filter.
+          </Empty>
         </Panel>
       ) : (
         <TaskBoard tasks={board} members={members} tz={ctx.user.timezone} view={view} showHackathon />
