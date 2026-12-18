@@ -154,24 +154,24 @@ export function renderEmail(opts: {
   const rows = (opts.rows ?? [])
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:6px 0;color:#5B6080;font-size:13px;width:150px;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;color:#171A33;font-size:14px;font-weight:600">${esc(v)}</td></tr>`,
+        `<tr><td style="padding:6px 0;color:#5E5780;font-size:13px;width:150px;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;color:#1C1638;font-size:14px;font-weight:600">${esc(v)}</td></tr>`,
     )
     .join("");
   const list = opts.list
-    ? `<p style="margin:20px 0 6px;font-size:13px;color:#5B6080">${esc(opts.list.title)}</p><ul style="margin:0;padding-left:18px;color:#171A33;font-size:14px;line-height:1.6">${opts.list.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
+    ? `<p style="margin:20px 0 6px;font-size:13px;color:#5E5780">${esc(opts.list.title)}</p><ul style="margin:0;padding-left:18px;color:#1C1638;font-size:14px;line-height:1.6">${opts.list.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
     : "";
   const cta = opts.cta
-    ? `<a href="${esc(opts.cta.href)}" style="display:inline-block;margin-top:24px;background:#3550F0;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:600;font-size:14px">${esc(opts.cta.label)}</a>`
+    ? `<a href="${esc(opts.cta.href)}" style="display:inline-block;margin-top:24px;background:#6A4BF5;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:600;font-size:14px">${esc(opts.cta.label)}</a>`
     : "";
-  const html = `<!doctype html><html><body style="margin:0;background:#F5F6FA;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  const html = `<!doctype html><html><body style="margin:0;background:#F7F5FC;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #E3E5EF;border-radius:12px" cellpadding="0" cellspacing="0"><tr><td style="padding:28px">
-<p style="margin:0 0 18px;font-weight:800;font-size:15px;color:#171A33">hack<span style="color:#3550F0">Bits</span></p>
-<h1 style="margin:0 0 10px;font-size:20px;line-height:1.3;color:#171A33">${esc(opts.heading)}</h1>
-<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#3A3F5C">${esc(opts.intro)}</p>
+<table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #E4E0F0;border-radius:12px" cellpadding="0" cellspacing="0"><tr><td style="padding:28px">
+<p style="margin:0 0 18px;font-weight:800;font-size:15px;color:#1C1638">hack<span style="color:#6A4BF5">Bits</span></p>
+<h1 style="margin:0 0 10px;font-size:20px;line-height:1.3;color:#1C1638">${esc(opts.heading)}</h1>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#423A63">${esc(opts.intro)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>${list}${cta}
 </td></tr></table>
-<p style="max-width:560px;margin:14px auto 0;font-size:12px;color:#8A8FA8;line-height:1.5">${esc(opts.footer ?? "You get this because you're on a hackBits team. Change reminder settings in Settings → Notifications.")}</p>
+<p style="max-width:560px;margin:14px auto 0;font-size:12px;color:#8A84A8;line-height:1.5">${esc(opts.footer ?? "You get this because you're on a hackBits team. Change reminder settings in Settings → Notifications.")}</p>
 </td></tr></table></body></html>`;
   const text = [
     opts.heading,

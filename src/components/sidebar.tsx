@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./client";
-import { Avatar } from "./ui";
+import { Avatar, Logo } from "./ui";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -114,8 +114,8 @@ export function Sidebar({
   const body = (
     <div className="flex h-full flex-col gap-5 p-3">
       <div className="flex items-center justify-between px-1.5 pt-1">
-        <Link href="/dashboard" className="text-[19px] font-extrabold tracking-tight" style={{ fontFamily: "var(--font-display)" }}>
-          hack<span className="text-signal">Bits</span>
+        <Link href="/dashboard">
+          <Logo />
         </Link>
         <button ref={closeBtnRef} className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
           <X className="size-5" />
@@ -179,9 +179,7 @@ export function Sidebar({
         <button ref={openBtnRef} onClick={() => setOpen(true)} aria-label="Open menu">
           <Menu className="size-5" />
         </button>
-        <span className="text-[17px] font-extrabold" style={{ fontFamily: "var(--font-display)" }}>
-          hack<span className="text-signal">Bits</span>
-        </span>
+        <Logo />
         <span className="ml-auto min-w-0 truncate text-[13px] text-muted">{team.name}</span>
       </header>
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[240px] border-r border-line bg-paper lg:block">{body}</aside>

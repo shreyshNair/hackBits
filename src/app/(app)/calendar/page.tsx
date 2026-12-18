@@ -12,13 +12,13 @@ import { EventForm, EventDelete, ScrollIntoViewOnChange } from "@/components/eve
 export const metadata = { title: "Calendar" };
 
 const KIND_COLOR: Record<EventKind, string> = {
-  registration: "#3550F0",
-  application: "#7A5AF8",
+  registration: "#6A4BF5",
+  application: "#B15CE0",
   submission: "#0E9384",
   event: "#475467",
   milestone: "#C11574",
-  meeting: "#C11574",
-  results: "#B54708",
+  meeting: "#D4477A",
+  results: "#C98300",
   task: "#667085",
 };
 

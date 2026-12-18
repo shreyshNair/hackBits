@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { listMyTeams } from "@/lib/team";
 import { createTeam, joinTeam } from "@/actions/team";
 import { ActionForm, FieldError, SubmitButton } from "@/components/client";
-import { Input, Panel } from "@/components/ui";
+import { Input, Logo, Panel } from "@/components/ui";
 
 export const metadata = { title: "Set up your team" };
 
@@ -12,9 +12,7 @@ export default async function Onboarding() {
   const teams = await listMyTeams(user.id);
   return (
     <main className="mx-auto max-w-[880px] px-6 py-14">
-      <p className="text-[19px] font-extrabold" style={{ fontFamily: "var(--font-display)" }}>
-        hack<span className="text-signal">Bits</span>
-      </p>
+      <Logo />
       <h1 className="t-display mt-8">Hi {user.name.split(" ")[0]} — start a team or join one</h1>
       <p className="mt-2 max-w-[60ch] text-ink-2">
         A team is a private workspace. Hackathons, invite codes and progress are only visible to its members.

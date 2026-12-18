@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, Compass, LayoutDashboard } from "lucide-react";
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink, Logo } from "@/components/ui";
 
 export const metadata = { title: "Page not found" };
 
@@ -8,12 +8,8 @@ export const metadata = { title: "Page not found" };
 export default function RootNotFound() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-[720px] flex-col justify-center px-6 py-16">
-      <Link
-        href="/"
-        className="mb-10 inline-flex w-fit text-[21px] font-extrabold tracking-tight"
-        style={{ fontFamily: "var(--font-display)" }}
-      >
-        hack<span className="text-signal">Bits</span>
+      <Link href="/" aria-label="hackBits home" className="mb-10 inline-flex w-fit">
+        <Logo />
       </Link>
 
       <div className="rounded-[var(--radius-panel)] border border-line bg-surface p-6 sm:p-10">

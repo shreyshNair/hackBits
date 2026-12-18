@@ -2,18 +2,31 @@ import * as React from "react";
 import Link from "next/link";
 import { cn, initials, personHue, urgencyLabel, type Urgency } from "@/lib/utils";
 
+/* ───── brand ───── */
+
+export function Logo({ className, mark = "text-signal" }: { className?: string; mark?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-2 text-[18px] font-medium tracking-[-0.02em]", className)}>
+      <svg viewBox="0 0 20 20" className={cn("size-[18px]", mark)} aria-hidden>
+        <path d="M5 15 15 5M7 5h8v8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      hackBits
+    </span>
+  );
+}
+
 /* ───── buttons ───── */
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
 const btn: Record<BtnVariant, string> = {
-  primary: "bg-signal text-signal-ink hover:brightness-110 shadow-[inset_0_-1px_0_rgba(0,0,0,.15)]",
-  secondary: "bg-surface text-ink border border-line-strong hover:bg-sunken",
+  primary: "bg-ink text-paper hover:bg-ink/85 active:scale-[.98]",
+  secondary: "bg-surface text-ink border border-line-strong hover:bg-sunken active:scale-[.98]",
   ghost: "text-ink-2 hover:bg-sunken hover:text-ink",
   danger: "bg-surface text-bad border border-line-strong hover:bg-bad-soft",
 };
 const btnBase =
-  "inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-control)] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap";
-const btnSize = { sm: "h-8 px-2.5 text-[13px]", md: "h-9 px-3.5 text-sm", lg: "h-11 px-5 text-[15px]" };
+  "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-[background-color,color,transform,box-shadow] duration-200 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap";
+const btnSize = { sm: "h-8 px-2.5 text-[13px]", md: "h-9 px-3.5 text-sm", lg: "h-11 px-6 text-[15px]" };
 
 export function Button({
   variant = "primary",
